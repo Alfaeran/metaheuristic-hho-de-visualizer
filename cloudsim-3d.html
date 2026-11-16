@@ -1,0 +1,1196 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudSim 3D Scheduler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: panel kontrol kiri | dunia game 3D di tengah | panel metrik kanan. Layar sempit: menumpuk. */
+:root {
+  --bg: #0b1220; --panel: #111a2e; --line: #22304d;
+  --fg: #e6ecf7; --muted: #8a9abb; --accent: #4fc3f7;
+  --hho: #ff9f43; --de: #7bd88f; --fcfs: #a0aec8; --sjf: #c792ea; --gold: #ffd166;
+  --f-display: "Fredoka", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 14px; overflow: hidden; }
+.app { display: grid; grid-template-columns: 310px minmax(0,1fr) 330px; height: 100%; }
+aside { background: var(--panel); border: 0 solid var(--line); overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+aside.left { border-right-width: 1px; }
+aside.right { border-left-width: 1px; }
+.stage { position: relative; min-width: 0; overflow: hidden; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+h1 { font-family: var(--f-display); font-size: 22px; margin: 0; }
+h2 { font-family: var(--f-display); font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 8px; font-weight: 500; }
+p.lead { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.algos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.algo { font: 600 13px var(--f-body); color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 9px 8px; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 8px; }
+.algo i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.algo small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
+.algo[aria-pressed="true"] { border-color: var(--accent); background: #16233d; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.field { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+.field input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.field output { font-family: var(--f-mono); color: var(--accent); }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn { font: 600 13px var(--f-body); padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: #16233d; color: var(--fg); cursor: pointer; }
+.btn.primary { background: var(--accent); color: #06202e; border-color: var(--accent); }
+.btn:disabled { opacity: .45; cursor: default; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.steps li { display: grid; grid-template-columns: 24px 1fr; gap: 8px; padding: 8px; border-radius: 8px; border: 1px solid transparent; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.steps li b { display: block; color: var(--fg); font-weight: 600; }
+.steps li span.n { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font: 600 11px var(--f-mono); }
+.steps li.on { border-color: var(--accent); background: #14213a; color: var(--fg); }
+.steps li.on span.n { background: var(--accent); color: #06202e; border-color: var(--accent); }
+.steps li.done span.n { background: #1f3b2c; color: var(--de); border-color: #2c5a40; }
+.steps li .cs { font-family: var(--f-mono); font-size: 11px; color: var(--accent); }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kpi { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.kpi label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.kpi div { font: 600 19px var(--f-mono); font-variant-numeric: tabular-nums; margin-top: 2px; }
+canvas.chart { width: 100%; display: block; border: 1px solid var(--line); border-radius: 8px; background: #0d1628; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+td.win { color: var(--gold); font-weight: 600; }
+.note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 6px 0 0; }
+.hud { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; flex-wrap: wrap; align-items: flex-start; }
+.hud .tag { background: rgba(11,18,32,.85); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 13px; max-width: 540px; line-height: 1.45; }
+.hud .tag b { font-family: var(--f-display); font-weight: 700; }
+.hud .clock { font: 600 20px var(--f-mono); color: var(--gold); }
+.banner { position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; opacity: 0; }
+.banner .t1 { font: 700 15px var(--f-display); letter-spacing: .25em; color: var(--accent); }
+.banner .t2 { font: 700 38px var(--f-display); color: #fff; text-shadow: 0 3px 0 #06202e, 0 0 24px rgba(79,195,247,.5); white-space: nowrap; }
+.banner.show { animation: pop 2.4s ease forwards; }
+@keyframes pop { 0% { opacity: 0; transform: translate(-50%,-40%) scale(.8); } 12% { opacity: 1; transform: translate(-50%,-50%) scale(1.05); } 20% { transform: translate(-50%,-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+.views { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.views .btn { padding: 6px 10px; font-size: 12px; background: rgba(22,35,61,.92); }
+.views .btn[aria-pressed="true"] { border-color: var(--accent); }
+.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lbl { position: absolute; left: 0; top: 0; font: 600 11px var(--f-mono); color: var(--fg); background: rgba(11,18,32,.8); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; white-space: nowrap; will-change: transform; }
+.lbl.big { font: 700 13px var(--f-display); letter-spacing: .08em; color: var(--accent); }
+.lbl.gold { border-color: var(--gold); color: var(--gold); }
+.lbl.idle { color: var(--muted); }
+.lbl.busy { color: var(--de); border-color: #2c5a40; }
+@media (max-width: 1100px) {
+  .app { grid-template-columns: 290px minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; }
+  aside.right { grid-column: 1 / -1; border-left-width: 0; border-top-width: 1px; max-height: 40vh; flex-direction: row; flex-wrap: wrap; }
+  aside.right > section { flex: 1 1 280px; min-width: 0; }
+}
+@media (max-width: 720px) {
+  body { overflow: auto; }
+  .app { display: flex; flex-direction: column; height: auto; }
+  .stage { height: 62vh; min-height: 360px; order: -1; }
+  aside.left, aside.right { border-width: 0; border-top-width: 1px; max-height: none; }
+  .banner .t2 { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .banner.show { animation: none; opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="left">
+    <div>
+      <h1>CloudSim 3D Scheduler</h1>
+      <p class="lead">Setiap cloudlet adalah karakter yang membawa kotak pekerjaan. Broker memberi tiket VM, lalu robot VM mengerjakan kotaknya satu per satu.</p>
+    </div>
+    <section>
+      <h2>Algoritma broker</h2>
+      <div class="algos" id="algos"></div>
+    </section>
+    <section>
+      <h2>Skenario</h2>
+      <div class="field"><label for="nTask">Jumlah cloudlet (task)</label><output id="nTaskV">30</output><input type="range" id="nTask" min="10" max="60" step="1" value="30"></div>
+      <div class="field"><label for="mVm">Jumlah VM</label><output id="mVmV">4</output><input type="range" id="mVm" min="2" max="8" step="1" value="4"></div>
+      <div class="field"><label for="iterT">Iterasi HHO / DE</label><output id="iterTV">150</output><input type="range" id="iterT" min="20" max="300" step="10" value="150"></div>
+      <div class="field"><label for="speed">Kecepatan animasi</label><output id="speedV">1×</output><input type="range" id="speed" min="0.25" max="4" step="0.25" value="1"></div>
+      <div class="row">
+        <button class="btn primary" id="bRun">▶ Jalankan</button>
+        <button class="btn" id="bPause" disabled>Jeda</button>
+        <button class="btn" id="bAll">Bandingkan semua</button>
+      </div>
+      <p class="note">Data task dan VM memakai seed 1337, sama dengan slide 09 di presentasi.</p>
+    </section>
+    <section>
+      <h2>Alur simulasi CloudSim</h2>
+      <ol class="steps" id="steps">
+        <li><span class="n">1</span><div><b>Buat cloudlet</b>Karakter muncul membawa kotak. Kotak besar = task panjang (MI). <span class="cs">new Cloudlet(length)</span></div></li>
+        <li><span class="n">2</span><div><b>Broker menjadwalkan</b>Algoritma memilih VM untuk tiap task. <span class="cs">DatacenterBroker</span></div></li>
+        <li><span class="n">3</span><div><b>Kirim ke VM</b>Karakter lewat broker, bajunya berganti warna VM tujuan, lalu antre. <span class="cs">bindCloudletToVm()</span></div></li>
+        <li><span class="n">4</span><div><b>VM mengeksekusi</b>Robot mengerjakan satu kotak sekaligus. Waktu = MI ÷ MIPS. <span class="cs">CloudletSchedulerSpaceShared</span></div></li>
+        <li><span class="n">5</span><div><b>Hitung makespan</b>Robot yang selesai paling akhir dapat mahkota: dialah penentu makespan. <span class="cs">getFinishTime()</span></div></li>
+      </ol>
+    </section>
+  </aside>
+
+  <div class="stage">
+    <canvas id="scene" aria-label="Dunia 3D: karakter cloudlet, broker, dan robot VM di datacenter"></canvas>
+    <div class="labels" id="labels"></div>
+    <div class="banner" id="banner"><div class="t1" id="bn1">TAHAP 1</div><div class="t2" id="bn2">BUAT CLOUDLET</div></div>
+    <div class="hud">
+      <div class="tag" id="narr"><b>Siap.</b> Pilih algoritma lalu tekan Jalankan.</div>
+      <div class="tag"><div style="font-size:11px;color:var(--muted)">JAM SIMULASI</div><div class="clock" id="clock">0.00 s</div></div>
+    </div>
+    <div class="views">
+      <button class="btn" data-view="front">Depan</button>
+      <button class="btn" data-view="vm">Dekat VM</button>
+      <button class="btn" data-view="broker">Dekat broker</button>
+      <button class="btn" data-view="top">Atas</button>
+      <button class="btn" id="bRot" aria-pressed="false">Putar</button>
+    </div>
+  </div>
+
+  <aside class="right">
+    <section>
+      <h2>Metrik saat ini</h2>
+      <div class="kpis">
+        <div class="kpi"><label>Task selesai</label><div id="kDone">0/30</div></div>
+        <div class="kpi"><label>Makespan</label><div id="kMk">–</div></div>
+        <div class="kpi"><label>Rata-rata tunggu</label><div id="kWait">–</div></div>
+        <div class="kpi"><label>Utilisasi VM</label><div id="kUtil">–</div></div>
+      </div>
+    </section>
+    <section>
+      <h2>Gantt chart per VM</h2>
+      <canvas class="chart" id="gantt" data-h="170"></canvas>
+      <div class="legend"><span>warna bar = warna VM</span><span><i style="background:#1a2540"></i>menganggur</span><span><i style="background:var(--gold)"></i>penentu makespan</span></div>
+    </section>
+    <section>
+      <h2>Konvergensi broker</h2>
+      <canvas class="chart" id="conv" data-h="110"></canvas>
+      <p class="note" id="convNote">FCFS dan SJF jalan sekali. HHO dan DE memperbaiki jadwal tiap iterasi.</p>
+    </section>
+    <section>
+      <h2>Perbandingan algoritma</h2>
+      <table><thead><tr><th>Algoritma</th><th>Makespan</th><th>Tunggu</th><th>Util</th></tr></thead><tbody id="cmp"></tbody></table>
+    </section>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+/* ===== Algoritma: disalin apa adanya dari index.html (blok ALGO) ===== */
+    /* ==ALGO-START==  (blok murni-logika: tanpa DOM, diuji terpisah via Node) */
+
+    /* ---------------------------------------------------------------------------
+       1. PRNG BER-SEED (mulberry32) - agar setiap run bisa diulang persis sama.
+       ------------------------------------------------------------------------- */
+    function makeRNG(seed) {
+      let s = seed >>> 0;
+      const r = {
+        // rand(): uniform [0,1)
+        rand() {
+          s = (s + 0x6D2B79F5) >>> 0;
+          let t = s;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        },
+        // randn(): normal standar N(0,1) via Box-Muller
+        randn() {
+          let u = 0, v = 0;
+          while (u === 0) u = r.rand();
+          while (v === 0) v = r.rand();
+          return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        },
+        // randint(n): bilangan bulat di [0,n)
+        randint(n) { return Math.floor(r.rand() * n) % n; },
+        reseed(x) { s = x >>> 0; }
+      };
+      return r;
+    }
+
+    /* ---------------------------------------------------------------------------
+       2. LEVY FLIGHT (Mantegna) - dipakai pada tahap "rapid dives" HHO [1] eq.(9).
+          LF(x) = 0.01 * (u*sigma) / |v|^(1/beta),  u,v ~ N(0,1)
+          sigma = { G(1+b) * sin(pi*b/2) / [ G((1+b)/2) * b * 2^((b-1)/2) ] }^(1/b)
+          Dengan beta = 1.5 (nilai yang dipakai di paper asli).
+       ------------------------------------------------------------------------- */
+    const BETA = 1.5;
+    // Fungsi Gamma via aproksimasi Lanczos (dibutuhkan untuk sigma di atas).
+    function gammaFn(z) {
+      const g = [676.5203681218851, -1259.1392167224028, 771.32342877765313,
+        -176.61502916214059, 12.507343278686905, -0.13857109526572012,
+        9.9843695780195716e-6, 1.5056327351493116e-7];
+      if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gammaFn(1 - z));
+      z -= 1;
+      let x = 0.99999999999980993;
+      for (let i = 0; i < g.length; i++) x += g[i] / (z + i + 1);
+      const t = z + g.length - 0.5;
+      return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+    }
+    const LEVY_SIGMA = Math.pow(
+      (gammaFn(1 + BETA) * Math.sin(Math.PI * BETA / 2)) /
+      (gammaFn((1 + BETA) / 2) * BETA * Math.pow(2, (BETA - 1) / 2)),
+      1 / BETA
+    );
+    // Mengembalikan vektor Levy berdimensi D.
+    function levy(D, rng) {
+      const out = new Array(D);
+      for (let i = 0; i < D; i++) {
+        const u = rng.randn() * LEVY_SIGMA;
+        const v = rng.randn();
+        out[i] = 0.01 * u / Math.pow(Math.abs(v), 1 / BETA);
+      }
+      return out;
+    }
+
+    /* ---------------------------------------------------------------------------
+       3. FUNGSI OBJEKTIF untuk demo lanskap: RASTRIGIN (minimasi, optimum f=0 di 0)
+          f(x) = 10*D + sum_i [ x_i^2 - 10*cos(2*pi*x_i) ]
+          Banyak optimum lokal -> cocok memperlihatkan eksplorasi vs eksploitasi.
+       ------------------------------------------------------------------------- */
+    function rastrigin(x) {
+      let s = 10 * x.length;
+      for (let i = 0; i < x.length; i++) s += x[i] * x[i] - 10 * Math.cos(2 * Math.PI * x[i]);
+      return s;
+    }
+    function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+    function clampVec(x, lo, hi) { for (let i = 0; i < x.length; i++) x[i] = clamp(x[i], lo, hi); return x; }
+
+    /* ---------------------------------------------------------------------------
+       4. CLOUD TASK SCHEDULING
+          - Task i punya panjang L_i (MI = Million Instructions).
+          - VM j punya kecepatan S_j (MIPS).
+          - Waktu eksekusi task i di VM j: ET_ij = L_i / S_j.
+          - MAKESPAN = max_j ( total waktu pada VM j ) = waktu task terakhir selesai.
+          Objektif: MINIMASI makespan. Masalah ini NP-hard (ruang M^N).
+       ------------------------------------------------------------------------- */
+    function genCase(seed, N, M) {
+      const rng = makeRNG(seed);
+      const tasks = new Array(N), vms = new Array(M);
+      // Panjang task 200..2200 MI (heterogen, agar convoy effect terlihat).
+      for (let i = 0; i < N; i++) tasks[i] = Math.round(200 + rng.rand() * 2000);
+      // Kecepatan VM 300..1300 MIPS (heterogen, sesuai skenario cloud nyata [5]).
+      for (let j = 0; j < M; j++) vms[j] = Math.round(300 + rng.rand() * 1000);
+      return { N, M, tasks, vms, seed };
+    }
+
+    /* DECODER RANDOM KEY: vektor kontinu x (panjang N, domain [0,1)) -> jadwal.
+       - VM tujuan task i : vm_i = floor( x_i * M ), dibatasi ke [0, M-1].
+       - Urutan eksekusi di dalam satu VM: diurutkan naik berdasar nilai key x_i.
+       Inilah jembatan antara HHO/DE (ruang KONTINU) dan scheduling (DISKRET). */
+    function decodeRandomKey(x, cas) {
+      const M = cas.M, lists = [];
+      for (let j = 0; j < M; j++) lists.push([]);
+      for (let i = 0; i < x.length; i++) {
+        // Number(x[i]) || 0 menetralkan NaN/undefined agar indeks VM selalu sah.
+        const key = Number(x[i]);
+        let j = Math.floor(clamp(isFinite(key) ? key : 0, 0, 0.9999999) * M);
+        if (!(j >= 0)) j = 0; if (j > M - 1) j = M - 1;
+        lists[j].push(i);
+      }
+      // urut berdasar key -> urutan deterministik & valid
+      for (let j = 0; j < M; j++) lists[j].sort((a, b) => x[a] - x[b]);
+      return lists;
+    }
+
+    /* Evaluasi jadwal -> makespan, rata-rata waktu tunggu, utilisasi VM. */
+    function evalSchedule(lists, cas) {
+      const M = cas.M, finish = new Array(M).fill(0);
+      let waitSum = 0, nTask = 0;
+      for (let j = 0; j < M; j++) {
+        let t = 0;
+        for (const i of lists[j]) {
+          waitSum += t;                      // task menunggu VM selesai task sebelumnya
+          t += cas.tasks[i] / cas.vms[j];    // ET_ij = L_i / S_j
+          nTask++;
+        }
+        finish[j] = t;
+      }
+      const makespan = Math.max.apply(null, finish);
+      const busy = finish.reduce((a, b) => a + b, 0);
+      return {
+        makespan,
+        avgWait: nTask ? waitSum / nTask : 0,
+        util: makespan > 0 ? busy / (makespan * M) : 0,   // utilisasi = sibuk / kapasitas
+        finish, lists
+      };
+    }
+    // Fitness untuk HHO/DE pada studi kasus = makespan (semakin kecil semakin baik).
+    function makespanOf(x, cas) { return evalSchedule(decodeRandomKey(x, cas), cas).makespan; }
+
+    /* BASELINE 1 - FCFS: task diambil berurutan (0,1,2,...), tiap task ke VM yang
+       paling cepat tersedia. Sekali jalan, tidak ada iterasi. Task panjang di depan
+       akan "memblok" -> CONVOY EFFECT. */
+    function fcfs(cas) {
+      const lists = []; for (let j = 0; j < cas.M; j++) lists.push([]);
+      const free = new Array(cas.M).fill(0);
+      for (let i = 0; i < cas.N; i++) {
+        let best = 0;
+        for (let j = 1; j < cas.M; j++) if (free[j] < free[best]) best = j;
+        lists[best].push(i);
+        free[best] += cas.tasks[i] / cas.vms[best];
+      }
+      return evalSchedule(lists, cas);
+    }
+    /* BASELINE 2 - SJF: task diurutkan dari terpendek, lalu ditempel ke VM paling
+       cepat tersedia. Waktu tunggu rata-rata turun, tetapi MAKESPAN belum tentu lebih
+       baik dari FCFS (task terpanjang justru dijadwalkan paling akhir sehingga sering
+       menentukan makespan). Task panjang selalu dilayani terakhir -> STARVATION. */
+    function sjf(cas) {
+      const order = Array.from({ length: cas.N }, (_, i) => i).sort((a, b) => cas.tasks[a] - cas.tasks[b]);
+      const lists = []; for (let j = 0; j < cas.M; j++) lists.push([]);
+      const free = new Array(cas.M).fill(0);
+      for (const i of order) {
+        let best = 0;
+        for (let j = 1; j < cas.M; j++) if (free[j] < free[best]) best = j;
+        lists[best].push(i);
+        free[best] += cas.tasks[i] / cas.vms[best];
+      }
+      return evalSchedule(lists, cas);
+    }
+
+    /* ---------------------------------------------------------------------------
+       5. HARRIS HAWKS OPTIMIZATION (HHO) - Heidari dkk. 2019 [1]
+          Metafora: sekelompok elang Harris (populasi) mengepung kelinci (solusi
+          terbaik X_rabbit). Peralihan eksplorasi->eksploitasi diatur ENERGI kelinci.
+    
+          Energi kabur, [1] eq.(3):   E = 2 * E0 * (1 - t/T),  E0 ~ U(-1,1)
+          -> |E| menurun seiring t; pada t/T = 0.9 maka |E| <= 0.2 < 1,
+             artinya iterasi akhir DIJAMIN berada di fase eksploitasi (serang).
+       ------------------------------------------------------------------------- */
+    const HHO_MODES = ['explore', 'soft', 'hard', 'softDive', 'hardDive'];
+
+    function hhoInit(cfg) {
+      const rng = makeRNG(cfg.seed);
+      const { n, D, lo, hi, fn } = cfg;
+      const X = [], f = [];
+      for (let i = 0; i < n; i++) {
+        const x = new Array(D);
+        for (let d = 0; d < D; d++) x[d] = lo + rng.rand() * (hi - lo);
+        X.push(x); f.push(fn(x));
+      }
+      let bi = 0; for (let i = 1; i < n; i++) if (f[i] < f[bi]) bi = i;
+      return {
+        cfg, rng, X, f, t: 0, T: cfg.T,
+        rabbit: X[bi].slice(), fRabbit: f[bi],
+        f0: f.slice(),                               // fitness populasi awal (utk test)
+        mode: new Array(n).fill('explore'),
+        E: new Array(n).fill(2), J: new Array(n).fill(1),
+        trail: Array.from({ length: n }, () => []),        // jejak utk visual Levy zig-zag
+        hist: [f[bi]], evals: n
+      };
+    }
+
+    // Rata-rata posisi populasi, [1] eq.(2): X_m(t) = (1/N) * sum_i X_i(t)
+    function meanPos(X, D) {
+      const m = new Array(D).fill(0);
+      for (const x of X) for (let d = 0; d < D; d++) m[d] += x[d];
+      for (let d = 0; d < D; d++) m[d] /= X.length;
+      return m;
+    }
+
+    /* Satu iterasi HHO penuh (semua elang diperbarui sekali). */
+    function hhoStep(S) {
+      if (S.t >= S.T) return S;
+      const { n, D, lo, hi, fn } = S.cfg, rng = S.rng;
+      S.t++;
+      const Xm = meanPos(S.X, D);
+      const tRatio = S.t / S.T;
+
+      for (let i = 0; i < n; i++) {
+        const x = S.X[i];
+        S.trail[i] = null;   // jejak Levy hanya berlaku untuk iterasi ini
+        // --- Energi kabur kelinci, eq.(3). E0 diacak ulang tiap iterasi tiap elang.
+        const E0 = 2 * rng.rand() - 1;              // E0 ~ U(-1,1)
+        const E = 2 * E0 * (1 - tRatio);             // E  = 2*E0*(1 - t/T)
+        S.E[i] = E;
+        const absE = Math.abs(E);
+        let nx = x.slice(), mode;
+
+        if (absE >= 1) {
+          /* ===== FASE EKSPLORASI (perching), eq.(1) =====
+             q >= 0.5 : bertengger di lokasi acak dekat elang lain (anggota acak)
+                        X(t+1) = X_rand - r1*|X_rand - 2*r2*X(t)|
+             q <  0.5 : bertengger relatif terhadap (kelinci - rata-rata populasi)
+                        X(t+1) = (X_rabbit - X_m) - r3*(lo + r4*(hi-lo))            */
+          const q = rng.rand();
+          if (q >= 0.5) {
+            const xr = S.X[rng.randint(n)];
+            const r1 = rng.rand(), r2 = rng.rand();
+            for (let d = 0; d < D; d++) nx[d] = xr[d] - r1 * Math.abs(xr[d] - 2 * r2 * x[d]);
+          } else {
+            const r3 = rng.rand(), r4 = rng.rand();
+            for (let d = 0; d < D; d++) nx[d] = (S.rabbit[d] - Xm[d]) - r3 * (lo + r4 * (hi - lo));
+          }
+          mode = 'explore';
+        } else {
+          /* ===== FASE EKSPLOITASI =====
+             r = peluang kelinci berhasil kabur (r<0.5 artinya kabur -> perlu dive)
+             J = 2*(1 - rand) : kekuatan lompatan acak kelinci, eq.(6)              */
+          const r = rng.rand();
+          const J = 2 * (1 - rng.rand());
+          S.J[i] = J;
+
+          if (r >= 0.5 && absE >= 0.5) {
+            // (1) SOFT BESIEGE, eq.(4):
+            //     dX = X_rabbit - X(t)
+            //     X(t+1) = dX - E*| J*X_rabbit - X(t) |
+            mode = 'soft';
+            for (let d = 0; d < D; d++) {
+              const dX = S.rabbit[d] - x[d];
+              nx[d] = dX - E * Math.abs(J * S.rabbit[d] - x[d]);
+            }
+          } else if (r >= 0.5 && absE < 0.5) {
+            // (2) HARD BESIEGE, eq.(6): X(t+1) = X_rabbit - E*|dX|
+            mode = 'hard';
+            for (let d = 0; d < D; d++) {
+              const dX = S.rabbit[d] - x[d];
+              nx[d] = S.rabbit[d] - E * Math.abs(dX);
+            }
+          } else if (r < 0.5 && absE >= 0.5) {
+            /* (3) SOFT BESIEGE + PROGRESSIVE RAPID DIVES, eq.(10)
+                  Y = X_rabbit - E*| J*X_rabbit - X(t) |
+                  Z = Y + S_vec * LF(D)      (S_vec = vektor acak berdimensi D)
+                  Terima Y jika f(Y)<f(X); kalau tidak, coba Z; greedy. */
+            mode = 'softDive';
+            const Y = new Array(D), Z = new Array(D), LF = levy(D, rng);
+            for (let d = 0; d < D; d++) Y[d] = S.rabbit[d] - E * Math.abs(J * S.rabbit[d] - x[d]);
+            clampVec(Y, lo, hi);
+            const fY = fn(Y); S.evals++;
+            if (fY < S.f[i]) { nx = Y; }
+            else {
+              for (let d = 0; d < D; d++) Z[d] = Y[d] + rng.randn() * LF[d];
+              clampVec(Z, lo, hi);
+              const fZ = fn(Z); S.evals++;
+              nx = (fZ < S.f[i]) ? Z : x.slice();
+              if (fZ < S.f[i]) S.trail[i] = [Y.slice(), Z.slice()]; // utk jejak zig-zag
+            }
+          } else {
+            /* (4) HARD BESIEGE + PROGRESSIVE RAPID DIVES, eq.(11)
+                  Y = X_rabbit - E*| J*X_rabbit - X_m(t) |   <-- memakai RATA-RATA populasi
+                  Z = Y + S_vec * LF(D); greedy sama seperti (3). */
+            mode = 'hardDive';
+            const Y = new Array(D), Z = new Array(D), LF = levy(D, rng);
+            for (let d = 0; d < D; d++) Y[d] = S.rabbit[d] - E * Math.abs(J * S.rabbit[d] - Xm[d]);
+            clampVec(Y, lo, hi);
+            const fY = fn(Y); S.evals++;
+            if (fY < S.f[i]) { nx = Y; }
+            else {
+              for (let d = 0; d < D; d++) Z[d] = Y[d] + rng.randn() * LF[d];
+              clampVec(Z, lo, hi);
+              const fZ = fn(Z); S.evals++;
+              nx = (fZ < S.f[i]) ? Z : x.slice();
+              if (fZ < S.f[i]) S.trail[i] = [Y.slice(), Z.slice()];
+            }
+          }
+        }
+
+        clampVec(nx, lo, hi);
+        const fn_ = fn(nx); S.evals++;
+        // Pada fase eksplorasi & besiege, HHO menerima posisi baru apa adanya;
+        // pada fase dive sudah greedy di atas. Kami simpan fitnessnya.
+        S.X[i] = nx; S.f[i] = fn_; S.mode[i] = mode;
+        // Perbarui kelinci (solusi terbaik global)
+        if (fn_ < S.fRabbit) { S.fRabbit = fn_; S.rabbit = nx.slice(); }
+      }
+      S.hist.push(S.fRabbit);
+      return S;
+    }
+
+    /* ---------------------------------------------------------------------------
+       6. DIFFERENTIAL EVOLUTION - DE/rand/1/bin, Storn & Price 1997 [3]
+          Tiga langkah per individu i:
+          (a) MUTASI    : V = A + F*(B - C)   dengan A,B,C individu acak berbeda,
+                          dan semuanya != i. "Differential" = memakai SELISIH (B-C).
+                          Ukuran langkah MENGECIL OTOMATIS saat populasi berkumpul
+                          (karena |B-C| mengecil) - beda dengan E di HHO yang
+                          dijadwalkan oleh waktu t/T.
+          (b) CROSSOVER : binomial. Untuk tiap dimensi j:
+                          U_j = V_j jika rand_j <= CR atau j == j_rand, lainnya X_j.
+                          j_rand dipaksa dari V agar U != X (minimal 1 gen berubah).
+          (c) SELEKSI   : greedy, U menggantikan X hanya jika f(U) <= f(X).
+          Tidak ada "pemimpin": semua individu setara (kontras dengan kelinci HHO).
+       ------------------------------------------------------------------------- */
+    function deInit(cfg) {
+      const rng = makeRNG(cfg.seed);
+      const { np, D, lo, hi, fn } = cfg;
+      const X = [], f = [];
+      for (let i = 0; i < np; i++) {
+        const x = new Array(D);
+        for (let d = 0; d < D; d++) x[d] = lo + rng.rand() * (hi - lo);
+        X.push(x); f.push(fn(x));
+      }
+      let bi = 0; for (let i = 1; i < np; i++) if (f[i] < f[bi]) bi = i;
+      return {
+        cfg, rng, X, f, t: 0, T: cfg.T,
+        best: X[bi].slice(), fBest: f[bi], f0: f.slice(),
+        hist: [f[bi]], evals: np,
+        lastTrial: null,     // info individu terakhir (utk panel slow-mo)
+        slow: null           // state slow-mo: {i,A,B,C,V,U,fU,phase}
+      };
+    }
+
+    // Pilih 3 indeks acak berbeda, semuanya != i (syarat DE/rand/1).
+    function pick3(np, i, rng) {
+      // DE/rand/1 butuh 3 indeks berbeda yang semuanya != i, jadi minimal NP = 4.
+      // Tanpa penjagaan ini, NP < 4 membuat perulangan di bawah tidak pernah berhenti.
+      if (np < 4) throw new RangeError('DE/rand/1 butuh NP >= 4, diberi NP = ' + np);
+      let a, b, c;
+      do { a = rng.randint(np); } while (a === i);
+      do { b = rng.randint(np); } while (b === i || b === a);
+      do { c = rng.randint(np); } while (c === i || c === a || c === b);
+      return [a, b, c];
+    }
+
+    /* Hitung satu trial vector untuk individu i (mutasi + crossover), tanpa seleksi.
+       Mengembalikan detail tiap langkah agar bisa dianimasikan di slow-mo. */
+    function deTrial(S, i) {
+      const { np, D, lo, hi, F, CR } = S.cfg, rng = S.rng;
+      const [a, b, c] = pick3(np, i, rng);
+      const A = S.X[a], B = S.X[b], C = S.X[c];
+      // (a) MUTASI: V = A + F*(B - C)
+      const V = new Array(D), diff = new Array(D);
+      for (let d = 0; d < D; d++) { diff[d] = B[d] - C[d]; V[d] = clamp(A[d] + F * diff[d], lo, hi); }
+      // (b) CROSSOVER binomial
+      const jrand = rng.randint(D);
+      const U = new Array(D), fromV = new Array(D), dice = new Array(D);
+      for (let d = 0; d < D; d++) {
+        const rd = rng.rand(); dice[d] = rd;
+        const take = (rd <= CR) || (d === jrand);
+        fromV[d] = take;
+        U[d] = take ? V[d] : S.X[i][d];
+      }
+      return { i, a, b, c, A, B, C, diff, V, U, jrand, fromV, dice };
+    }
+
+    /* Satu iterasi DE penuh (satu generasi: tiap individu diuji sekali). */
+    function deStep(S) {
+      if (S.t >= S.T) return S;
+      const { np, fn } = S.cfg;
+      S.t++;
+      const newX = new Array(np), newF = new Array(np);
+      for (let i = 0; i < np; i++) {
+        const tr = deTrial(S, i);
+        const fU = fn(tr.U); S.evals++;
+        // (c) SELEKSI GREEDY: anak menang hanya kalau tidak lebih buruk
+        if (fU <= S.f[i]) { newX[i] = tr.U; newF[i] = fU; tr.win = true; }
+        else { newX[i] = S.X[i]; newF[i] = S.f[i]; tr.win = false; }
+        if (newF[i] < S.fBest) { S.fBest = newF[i]; S.best = newX[i].slice(); }
+        if (i === 0) S.lastTrial = tr;
+      }
+      S.X = newX; S.f = newF;
+      S.hist.push(S.fBest);
+      return S;
+    }
+
+    /* Mode SLOW-MO: majukan satu fase saja untuk SATU individu, agar pengguna
+       melihat mutasi -> crossover -> seleksi secara terpisah. */
+    function deSlowAdvance(S) {
+      const { fn } = S.cfg;
+      if (!S.slow || S.slow.phase >= 3) {
+        const i = S.slow ? (S.slow.i + 1) % S.cfg.np : 0;
+        S.slow = Object.assign(deTrial(S, i), { phase: 0, fU: null, win: null });
+      }
+      S.slow.phase++;
+      if (S.slow.phase === 3) {
+        const fU = fn(S.slow.U); S.evals++;
+        S.slow.fU = fU;
+        S.slow.win = fU <= S.f[S.slow.i];
+        if (S.slow.win) {
+          S.X[S.slow.i] = S.slow.U.slice(); S.f[S.slow.i] = fU;
+          if (fU < S.fBest) { S.fBest = fU; S.best = S.slow.U.slice(); }
+        }
+      }
+      return S;
+    }
+
+    /* Keseragaman populasi: rata-rata jarak ke centroid. Dipakai untuk menunjukkan
+       F sangat kecil -> populasi cepat seragam (nilai -> 0) -> konvergensi mandek. */
+    function popSpread(X) {
+      const D = X[0].length, m = meanPos(X, D);
+      let s = 0;
+      for (const x of X) {
+        let d2 = 0;
+        for (let d = 0; d < D; d++) { const dd = x[d] - m[d]; d2 += dd * dd; }
+        s += Math.sqrt(d2);
+      }
+      return s / X.length;
+    }
+
+    /* ---------------------------------------------------------------------------
+       7. RUNNER untuk studi kasus: jalankan HHO / DE pada fungsi makespan.
+          Domain [0,1) karena random key, D = N (satu key per task).
+       ------------------------------------------------------------------------- */
+    function makeCaseFns(cas) {
+      return { fn: (x) => makespanOf(x, cas), lo: 0, hi: 0.999999, D: cas.N };
+    }
+
+/* ===== Penjadwal ===== */
+const CASE_SEED = 1337, ALGO_SEED = 99, POP = 30;
+const ALGOS = {
+  FCFS: { name: 'FCFS', sub: 'urutan datang',  color: 0xa0aec8, css: '--fcfs', iter: false },
+  SJF:  { name: 'SJF',  sub: 'terpendek dulu', color: 0xc792ea, css: '--sjf',  iter: false },
+  HHO:  { name: 'HHO',  sub: 'elang Harris',   color: 0xff9f43, css: '--hho',  iter: true },
+  DE:   { name: 'DE',   sub: 'evolusi',        color: 0x7bd88f, css: '--de',   iter: true }
+};
+const ALGO_TEXT = {
+  FCFS: 'Broker memakai FCFS: karakter dilayani sesuai urutan datang, masing-masing dikirim ke robot yang paling cepat kosong.',
+  SJF: 'Broker memakai SJF: lihat, karakter berbaris ulang dari kotak terkecil ke terbesar, lalu dikirim ke robot yang paling cepat kosong.',
+  HHO: '30 elang terbang mengepung kelinci di atas broker. Kelinci = jadwal terbaik sejauh ini. Energi E menyusut, jadi lingkaran elang makin sempit (menjelajah → menyerang).',
+  DE: '30 sel berevolusi di atas broker. Mutasi V = A + F·(B − C) memakai selisih antar-sel. Saat konvergen, sel-sel makin berkumpul.'
+};
+function makeSolver(algo, cas, T) {
+  if (!ALGOS[algo].iter) {
+    const r = algo === 'FCFS' ? fcfs(cas) : sjf(cas);
+    return { done: true, t: 1, T: 1, hist: [r.makespan], result: r };
+  }
+  const cf = makeCaseFns(cas);
+  const cfg = { seed: ALGO_SEED, D: cf.D, lo: cf.lo, hi: cf.hi, T, fn: cf.fn };
+  const S = algo === 'HHO' ? hhoInit(Object.assign({ n: POP }, cfg)) : deInit(Object.assign({ np: POP, F: 0.5, CR: 0.9 }, cfg));
+  return {
+    S, done: false, T, get t() { return S.t; }, get hist() { return S.hist; },
+    step() {
+      if (S.t >= S.T) return;
+      algo === 'HHO' ? hhoStep(S) : deStep(S);
+      if (S.t >= S.T) { this.done = true; this.result = evalSchedule(decodeRandomKey(algo === 'HHO' ? S.rabbit : S.best, cas), cas); }
+    }
+  };
+}
+function solveNow(algo, cas, T) { const s = makeSolver(algo, cas, T); while (!s.done) s.step(); return s; }
+
+/* ===== UI ===== */
+const $ = (id) => document.getElementById(id);
+const ui = { algo: 'HHO', N: 30, M: 4, T: 150, speed: 1 };
+const busy = () => sim.phase !== 'idle' && sim.phase !== 'done';
+for (const k of Object.keys(ALGOS)) {
+  const b = document.createElement('button');
+  b.className = 'algo'; b.setAttribute('aria-pressed', k === ui.algo);
+  b.innerHTML = `<i style="background:var(${ALGOS[k].css})"></i><span>${ALGOS[k].name}<small>${ALGOS[k].sub}</small></span>`;
+  b.onclick = () => { if (busy()) return; ui.algo = k; for (const x of $('algos').children) x.setAttribute('aria-pressed', x === b); prepare(); };
+  $('algos').appendChild(b);
+}
+function bindRange(id, key, fmt, onCh) {
+  const el = $(id), out = $(id + 'V');
+  el.oninput = () => { if (busy() && key !== 'speed') { el.value = ui[key]; return; } ui[key] = Number(el.value); out.textContent = fmt(ui[key]); if (onCh) onCh(); };
+}
+bindRange('nTask', 'N', (v) => v, () => { results = {}; renderCmp(); prepare(); });
+bindRange('mVm', 'M', (v) => v, () => { results = {}; renderCmp(); prepare(); });
+bindRange('iterT', 'T', (v) => v, () => { delete results.HHO; delete results.DE; renderCmp(); });
+bindRange('speed', 'speed', (v) => v + '×');
+
+/* ===== Three.js dasar ===== */
+const canvas = $('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1526);
+scene.fog = new THREE.Fog(0x0d1526, 40, 90);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.48; controls.minDistance = 4; controls.maxDistance = 70; controls.autoRotateSpeed = 0.7;
+scene.add(new THREE.HemisphereLight(0xbcd6ff, 0x1a2238, 0.75));
+const sun = new THREE.DirectionalLight(0xfff3e0, 0.9);
+sun.position.set(8, 20, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 20, bottom: -20, far: 60 });
+scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(140, 100), new THREE.MeshStandardMaterial({ color: 0x121c31, roughness: 1 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const grid = new THREE.GridHelper(120, 120, 0x1b2944, 0x16223a); grid.position.y = 0.005; scene.add(grid);
+
+/* ===== Bahan & geometri bersama ===== */
+const G = {
+  leg: new THREE.BoxGeometry(0.08, 0.26, 0.09), body: new THREE.CylinderGeometry(0.15, 0.19, 0.4, 10),
+  head: new THREE.SphereGeometry(0.15, 14, 10), eye: new THREE.SphereGeometry(0.025, 6, 4),
+  arm: new THREE.BoxGeometry(0.06, 0.3, 0.06), box: new THREE.BoxGeometry(1, 1, 1),
+  ball: new THREE.SphereGeometry(1, 12, 8)
+};
+const MAT = {
+  eye: new THREE.MeshBasicMaterial({ color: 0x111111 }), skin: new THREE.MeshStandardMaterial({ color: 0xf1d3b3, roughness: 0.7 }),
+  pants: new THREE.MeshStandardMaterial({ color: 0x2a3550 }), metal: new THREE.MeshStandardMaterial({ color: 0x5a6a8c, roughness: 0.35, metalness: 0.55 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x0a0f1a, roughness: 0.3 }), wood: new THREE.MeshStandardMaterial({ color: 0x3b4a6b, roughness: 0.7 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0x6b4a00, roughness: 0.3, metalness: 0.6 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.8 }), pink: new THREE.MeshBasicMaterial({ color: 0xff9eb5 })
+};
+const mesh = (geo, mat, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); if (sx) m.scale.set(sx, sy, sz); m.castShadow = true; return m; };
+const taskColor = (L) => new THREE.Color().setHSL(0.5 - (L - 200) / 2000 * 0.42, 0.75, 0.55);   // kotak kecil toska, besar jingga
+const vmColor = (j, M) => new THREE.Color().setHSL((0.58 + j / M) % 1, 0.65, 0.6);
+
+/* Karakter cloudlet: badan, kepala, kaki berayun, tangan mengangkat kotak. */
+function makeCloudlet(L, opt) {
+  opt = opt || {};
+  const g = new THREE.Group();
+  const bodyM = new THREE.MeshStandardMaterial({ color: opt.body || 0xdfe6f2, roughness: 0.6 });
+  const legs = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(0.07 * s, 0.26, 0); p.add(mesh(G.leg, MAT.pants, 0, -0.13, 0)); g.add(p); return p; });
+  g.add(mesh(G.body, bodyM, 0, 0.46, 0));
+  g.add(mesh(G.head, MAT.skin, 0, 0.8, 0));
+  [-1, 1].forEach((s) => g.add(mesh(G.eye, MAT.eye, 0.055 * s, 0.83, 0.135)));
+  const arms = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(0.2 * s, 0.6, 0); p.add(mesh(G.arm, bodyM, 0, 0.15, 0)); p.rotation.z = -0.25 * s; g.add(p); return p; });
+  let crate = null, s = 0;
+  if (L) {
+    s = 0.2 + (L - 200) / 2000 * 0.42;
+    crate = mesh(G.box, new THREE.MeshStandardMaterial({ color: taskColor(L), roughness: 0.5 }), 0, 0.96 + s / 2, 0, s, s, s);
+    g.add(crate);
+  } else arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * 0.15; a.rotation.x = Math.PI; });
+  return { g, bodyM, legs, arms, crate, s };
+}
+/* Robot VM: makin cepat (MIPS besar) makin besar. Tangan kanan memegang palu. */
+function makeWorker(color) {
+  const g = new THREE.Group();
+  const acc = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.18, roughness: 0.4 });
+  [-1, 1].forEach((s) => g.add(mesh(G.box, MAT.metal, 0.17 * s, 0.25, 0, 0.18, 0.5, 0.22)));
+  g.add(mesh(G.box, MAT.metal, 0, 0.8, 0, 0.75, 0.6, 0.45));
+  g.add(mesh(G.box, acc, 0, 0.85, 0.23, 0.42, 0.26, 0.02));
+  const head = new THREE.Group(); head.position.y = 1.32; g.add(head);
+  head.add(mesh(G.box, MAT.metal, 0, 0, 0, 0.52, 0.38, 0.4));
+  head.add(mesh(G.box, MAT.dark, 0, 0, 0.205, 0.4, 0.26, 0.02));
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0x7bd88f });
+  const eyes = [-1, 1].map((s) => { const e = mesh(G.box, eyeM, 0.09 * s, 0.01, 0.22, 0.08, 0.08, 0.02); head.add(e); return e; });
+  head.add(mesh(G.box, MAT.metal, 0, 0.26, 0, 0.03, 0.16, 0.03));
+  const ball = mesh(G.ball, acc, 0, 0.36, 0, 0.05, 0.05, 0.05); head.add(ball);
+  const crown = new THREE.Group(); crown.position.y = 0.3; crown.visible = false; head.add(crown);
+  crown.add(mesh(G.box, MAT.gold, 0, 0, 0, 0.46, 0.08, 0.36));
+  for (let k = 0; k < 4; k++) crown.add(mesh(new THREE.ConeGeometry(0.06, 0.18, 4), MAT.gold, -0.18 + k * 0.12, 0.12, 0));
+  const armOf = (s) => { const p = new THREE.Group(); p.position.set(0.47 * s, 1.02, 0); p.add(mesh(G.box, MAT.metal, 0, -0.22, 0, 0.14, 0.5, 0.14)); g.add(p); return p; };
+  const armL = armOf(-1), armR = armOf(1);
+  const hammer = new THREE.Group(); hammer.position.set(0, -0.48, 0.05); armR.add(hammer);
+  const handle = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.4, 6), MAT.wood, 0, 0, 0.18); handle.rotation.x = Math.PI / 2; hammer.add(handle);
+  hammer.add(mesh(G.box, MAT.dark, 0, 0, 0.38, 0.12, 0.22, 0.12));
+  return { g, head, eyes, eyeM, ball, crown, armL, armR, acc };
+}
+/* Elang (HHO), sel (DE), kelinci (solusi terbaik HHO). */
+const birdMat = new THREE.MeshStandardMaterial({ color: 0x9a5a2b, roughness: 0.7 });
+const wingMat = new THREE.MeshStandardMaterial({ color: 0xff9f43, roughness: 0.6 });
+function makeBird() {
+  const g = new THREE.Group();
+  const b = mesh(new THREE.ConeGeometry(0.07, 0.34, 8), birdMat); b.rotation.x = Math.PI / 2; g.add(b);
+  g.add(mesh(G.ball, MAT.white, 0, 0.03, 0.17, 0.055, 0.055, 0.055));
+  const wing = (s) => { const p = new THREE.Group(); p.position.x = 0.04 * s; p.add(mesh(G.box, wingMat, 0.17 * s, 0, 0, 0.34, 0.02, 0.13)); g.add(p); return p; };
+  return { g, wL: wing(-1), wR: wing(1) };
+}
+const cellMat = new THREE.MeshStandardMaterial({ color: 0x7bd88f, transparent: true, opacity: 0.65, roughness: 0.2 });
+const nucMat = new THREE.MeshStandardMaterial({ color: 0x2c6b3f });
+function makeCell() { const g = new THREE.Group(); g.add(mesh(G.ball, cellMat, 0, 0, 0, 0.13, 0.13, 0.13)); g.add(mesh(G.ball, nucMat, 0.02, 0.02, 0, 0.045, 0.045, 0.045)); return { g }; }
+function makeBunny() {
+  const g = new THREE.Group();
+  g.add(mesh(G.ball, MAT.white, 0, 0.14, 0, 0.16, 0.14, 0.2));
+  g.add(mesh(G.ball, MAT.white, 0, 0.3, 0.14, 0.1, 0.1, 0.1));
+  [-1, 1].forEach((s) => { const e = mesh(G.box, MAT.white, 0.04 * s, 0.46, 0.12, 0.035, 0.16, 0.025); e.rotation.z = 0.15 * s; g.add(e); g.add(mesh(G.eye, MAT.eye, 0.04 * s, 0.32, 0.23)); });
+  g.add(mesh(G.ball, MAT.pink, 0, 0.29, 0.24, 0.018, 0.018, 0.018));
+  return g;
+}
+
+/* ===== Label HTML yang mengikuti objek 3D ===== */
+const labelsEl = $('labels'); let labels = [];
+function addLabel(obj, text, cls, dy) {
+  const el = document.createElement('div'); el.className = 'lbl ' + (cls || ''); el.textContent = text; labelsEl.appendChild(el);
+  const L = { obj, el, dy: dy || 0, cls: cls || '' }; labels.push(L); return L;
+}
+function setLabel(L, text, cls) { if (L.text !== text) { L.el.textContent = text; L.text = text; } if (L.cls !== cls) { L.el.className = 'lbl ' + cls; L.cls = cls; } }
+const tv = new THREE.Vector3();
+function updateLabels() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  for (const L of labels) {
+    L.obj.getWorldPosition(tv); tv.y += L.dy; tv.project(camera);
+    const vis = tv.z < 1 && Math.abs(tv.x) < 1.05 && Math.abs(tv.y) < 1.05;
+    L.el.style.visibility = vis ? 'visible' : 'hidden';
+    if (vis) L.el.style.transform = `translate(${((tv.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-tv.y * 0.5 + 0.5) * h).toFixed(1)}px) translate(-50%, -100%)`;
+  }
+}
+
+/* ===== Lokasi tetap: area spawn, broker ===== */
+const BROKER = new THREE.Vector3(-4.6, 0, 0), PASS = new THREE.Vector3(-4.6, 0, 2.3);
+const spawnSpot = (k) => new THREE.Vector3(-13.4 + (k % 6) * 0.75, 0, -3.4 + Math.floor(k / 6) * 0.75);
+function pad(w, d, color, x, z, h) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h || 0.12, d), new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+  m.position.set(x, (h || 0.12) / 2, z); m.receiveShadow = true; scene.add(m); return m;
+}
+pad(5.4, 8.2, 0x17233d, -11.5, 0);
+const spawnA = new THREE.Object3D(); spawnA.position.set(-11.5, 0, -4.4); scene.add(spawnA); addLabel(spawnA, 'PENGGUNA · CLOUDLET', 'big', 0.2);
+// broker: podium + manajer
+const podium = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0x1d2c4d, roughness: 0.5 }));
+podium.position.copy(BROKER).setY(0.25); podium.receiveShadow = true; podium.castShadow = true; scene.add(podium);
+const ringM = new THREE.MeshBasicMaterial({ color: 0x4fc3f7 });
+const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.04, 8, 48), ringM); ring.rotation.x = Math.PI / 2; ring.position.copy(BROKER).setY(0.52); scene.add(ring);
+const boss = makeCloudlet(0, { body: 0x2f4f8f }); boss.g.scale.setScalar(1.7); boss.g.position.copy(BROKER).setY(0.5); boss.g.rotation.y = 0.5; scene.add(boss.g);
+const clip = mesh(G.box, MAT.white, 0.25, 0.62, 0.22, 0.2, 0.26, 0.02); clip.rotation.x = -0.6; boss.g.add(clip);
+boss.arms[1].rotation.set(-1.1, 0, -0.2);
+const bossL = addLabel(boss.g, 'BROKER', 'big', 2.0);
+// arena metaheuristik di atas broker
+const arena = new THREE.Group(); arena.position.copy(BROKER).setY(0); scene.add(arena);
+const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0x4fc3f7, emissive: 0x0e3a52 }));
+disc.position.y = 3.2; arena.add(disc);
+const bunny = makeBunny(); bunny.position.y = 3.23; arena.add(bunny);
+const bunnyL = addLabel(bunny, 'kelinci = jadwal terbaik', '', 0.75);
+const birds = [], cells = [];
+for (let i = 0; i < POP; i++) { const b = makeBird(); b.g.scale.setScalar(0.75); arena.add(b.g); birds.push(b); const c = makeCell(); arena.add(c.g); cells.push(c); }
+function showArena(algo) {
+  const h = algo === 'HHO', d = algo === 'DE';
+  birds.forEach((b) => b.g.visible = h); cells.forEach((c) => c.g.visible = d);
+  disc.visible = bunny.visible = h; bunnyL.el.hidden = !h;
+}
+showArena(null);
+
+/* ===== Dunia per skenario: datacenter, robot VM, karakter ===== */
+let world = null;
+function clearWorld() {
+  if (!world) return;
+  for (const o of world.objs) scene.remove(o);
+  labels = labels.filter((L) => { if (world.labels.includes(L)) { L.el.remove(); return false; } return true; });
+  world = null;
+}
+function buildWorld(cas) {
+  clearWorld();
+  const objs = [], lbls = [], M = cas.M;
+  const add = (o) => { scene.add(o); objs.push(o); return o; };
+  const sp = M <= 4 ? 3.2 : 2.5, X0 = 0.6, DESK_Z = -2.6;
+  const maxMips = Math.max(...cas.vms);
+  const dcCount = M > 4 ? 2 : 1, per = Math.ceil(M / dcCount);
+  const vms = [];
+  for (let j = 0; j < M; j++) {
+    const x = X0 + j * sp + (j >= per ? 1.2 : 0);
+    const col = vmColor(j, M);
+    const w = makeWorker(col); w.g.scale.setScalar(0.75 + cas.vms[j] / maxMips * 0.55); w.g.position.set(x, 0.12, DESK_Z - 0.7); add(w.g);
+    const desk = add(mesh(G.box, MAT.wood, x, 0.36, DESK_Z, 1.5, 0.48, 0.6)); desk.receiveShadow = true;
+    add(mesh(G.box, new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }), x, 0.61, DESK_Z, 1.54, 0.04, 0.64));
+    const nm = addLabel(w.head, `VM ${j + 1} · ${cas.vms[j]} MIPS`, '', 0.75); lbls.push(nm);
+    const stA = new THREE.Object3D(); stA.position.set(x, 0, DESK_Z + 0.4); add(stA);
+    const st = addLabel(stA, 'siap', 'idle', 0); lbls.push(st);
+    vms.push({ j, x, col, w, nm, st, state: 'idle', line: [] });
+  }
+  for (let d = 0; d < dcCount; d++) {
+    const a = vms[d * per].x, b = vms[Math.min(M, (d + 1) * per) - 1].x;
+    const p = pad(b - a + 3, 8.6, d ? 0x16253f : 0x142338, (a + b) / 2, DESK_Z + 3.0, 0.1); objs.push(p);
+    const an = add(new THREE.Object3D()); an.position.set((a + b) / 2, 0, DESK_Z + 7.6);
+    lbls.push(addLabel(an, 'DATACENTER ' + (d + 1), 'big', 0.2));
+  }
+  const doneX = vms[M - 1].x + 2.8;
+  objs.push(pad(4, 8.2, 0x13291f, doneX + 1.3, 0.2));
+  const da = add(new THREE.Object3D()); da.position.set(doneX + 1.3, 0, -4.1); lbls.push(addLabel(da, 'SELESAI', 'big', 0.2));
+  const tasks = cas.tasks.map((L, i) => {
+    const ch = makeCloudlet(L); const p = spawnSpot(i);
+    ch.g.position.copy(p); ch.g.rotation.y = Math.PI / 2; ch.g.scale.setScalar(0.001); add(ch.g);
+    return { i, L, ch, path: [], walk: 0, moving: false, state: 'spawn', vm: -1, start: 0, finish: 0, faceY: Math.PI / 2, hop: 0, delay: 0 };
+  });
+  world = { objs, labels: lbls, vms, tasks, cas, DESK_Z, doneX, x0: -14.2, x1: doneX + 3.6, vmMid: (vms[0].x + vms[M - 1].x) / 2 };
+  setViews();
+}
+function lineSpot(v, k, n) {
+  const ncol = Math.max(1, Math.ceil(n / 8)), c = Math.floor(k / 8), r = k % 8, rr = c % 2 ? 7 - r : r;
+  return new THREE.Vector3(v.x + (c - (ncol - 1) / 2) * 0.5, 0, world.DESK_Z + 0.75 + rr * 0.6);
+}
+const doneSpot = (k) => new THREE.Vector3(world.doneX + (k % 5) * 0.65, 0, -3.3 + Math.floor(k / 5) * 0.62);
+
+/* ===== Kamera ===== */
+let VIEWS = {}, camGoal = null;
+function setViews() {
+  const cx = (world.x0 + world.x1) / 2, span = world.x1 - world.x0;
+  const vmSpan = world.vms[world.vms.length - 1].x - world.vms[0].x;
+  VIEWS = {   // [pusat x, pusat z, setengah lebar yang harus muat, sudut elevasi, tinggi target]
+    front: [cx, 0.5, span / 2 + 0.6, 40, 0],
+    vm: [world.vmMid, -0.6, vmSpan / 2 + 2.4, 26, 1],
+    broker: [BROKER.x, 0.3, 4.8, 18, 2.2],
+    top: [cx, 0.5, span / 2 + 1, 88, 0]
+  };
+}
+function goView(v, instant) {
+  const [cx, cz, halfW, elev, ty] = VIEWS[v];
+  const d = halfW / (Math.tan(camera.fov * Math.PI / 360) * Math.max(0.6, camera.aspect)) * 1.05, e = elev * Math.PI / 180;
+  camGoal = { p: new THREE.Vector3(cx, ty + d * Math.sin(e), cz + d * Math.cos(e)), t: new THREE.Vector3(cx, ty, cz) };
+  if (instant) { camera.position.copy(camGoal.p); controls.target.copy(camGoal.t); camGoal = null; }
+}
+document.querySelectorAll('[data-view]').forEach((b) => b.onclick = () => goView(b.dataset.view));
+$('bRot').onclick = () => { controls.autoRotate = !controls.autoRotate; $('bRot').setAttribute('aria-pressed', controls.autoRotate); };
+
+/* ===== Mesin simulasi ===== */
+const sim = { phase: 'idle', paused: false, clock: 0, phaseT: 0, solver: null, result: null, rate: 1, cas: null, algo: 'HHO', acc: 0, doneCount: 0 };
+let results = {};
+function prepare() {
+  const cas = genCase(CASE_SEED, ui.N, ui.M);
+  Object.assign(sim, { cas, phase: 'idle', clock: 0, result: null, solver: null, doneCount: 0 });
+  buildWorld(cas);
+  for (const t of world.tasks) t.ch.g.scale.setScalar(1);
+  sim.rate = fcfs(cas).makespan / 14;      // FCFS ≈ 14 detik layar pada 1×
+  showArena(null); ringM.color.setHex(0x4fc3f7);
+  setStep(-1); narr(`<b>Siap.</b> ${ui.N} cloudlet dan ${ui.M} VM. Robot yang lebih besar = VM lebih cepat. Pilih algoritma lalu tekan Jalankan.`);
+  $('bRun').disabled = false; $('bRun').textContent = '▶ Jalankan'; $('bPause').disabled = true;
+  updateKpis(); drawGantt(); drawConv();
+}
+const narr = (html) => { $('narr').innerHTML = html; };
+const STEP_NAMES = ['BUAT CLOUDLET', 'BROKER MENJADWALKAN', 'KIRIM KE VM', 'VM MENGEKSEKUSI', 'MAKESPAN'];
+function setStep(k) {
+  document.querySelectorAll('#steps li').forEach((li, i) => { li.classList.toggle('on', i === k); li.classList.toggle('done', k >= 0 && i < k); });
+  if (k >= 0) { const b = $('banner'); $('bn1').textContent = 'TAHAP ' + (k + 1); $('bn2').textContent = STEP_NAMES[k]; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+}
+function start() {
+  prepare();
+  sim.algo = ui.algo;
+  for (const t of world.tasks) t.ch.g.scale.setScalar(0.001);
+  Object.assign(sim, { phase: 'create', phaseT: 0, acc: 0, paused: false });
+  setStep(0);
+  narr(`<b>Tahap 1 · Buat cloudlet.</b> ${ui.N} karakter muncul, masing-masing membawa satu task. Kotak kecil toska = task pendek, kotak besar jingga = task panjang (200–2200 MI).`);
+  $('bRun').disabled = true; $('bPause').disabled = false; $('bPause').textContent = 'Jeda';
+}
+$('bRun').onclick = start;
+$('bPause').onclick = () => { sim.paused = !sim.paused; $('bPause').textContent = sim.paused ? 'Lanjut' : 'Jeda'; };
+$('bAll').onclick = () => {
+  const cas = sim.cas;
+  for (const k of Object.keys(ALGOS)) if (!results[k]) results[k] = solveNow(k, cas, ui.T).result;
+  renderCmp();
+};
+function walkTo(T, pts) { T.path = pts.map((p) => (p.p ? p : { p })); }
+function beginSchedule() {
+  Object.assign(sim, { phase: 'schedule', phaseT: 0 });
+  setStep(1);
+  sim.solver = makeSolver(sim.algo, sim.cas, ui.T);
+  const a = ALGOS[sim.algo];
+  showArena(sim.algo); ringM.color.setHex(a.color);
+  if (sim.algo === 'SJF') {     // SJF: karakter berbaris ulang dari kotak terkecil
+    const order = world.tasks.slice().sort((p, q) => p.L - q.L);
+    order.forEach((T, k) => walkTo(T, [spawnSpot(k)]));
+  }
+  narr(`<b>Tahap 2 · Broker menjadwalkan (${a.name}).</b> ${ALGO_TEXT[sim.algo]}`);
+  if (a.iter) goView('broker');
+}
+function beginDispatch() {
+  const r = sim.solver.result; sim.result = r;
+  showArena(null);
+  r.lists.forEach((list, j) => {
+    let t = 0; const v = world.vms[j]; v.line = list.slice();
+    list.forEach((i, k) => { const T = world.tasks[i]; T.vm = j; T.order = k; T.start = t; t += T.L / sim.cas.vms[j]; T.finish = t; });
+  });
+  const order = world.tasks.slice().sort((p, q) => p.order - q.order || p.vm - q.vm);
+  const gap = Math.min(0.12, 3.5 / ui.N);
+  order.forEach((T, k) => {
+    const v = world.vms[T.vm];
+    T.delay = k * gap; T.state = 'go';
+    const jit = new THREE.Vector3(0, 0, (k % 3 - 1) * 0.35);
+    walkTo(T, [{ p: PASS.clone().add(jit), cb: () => T.ch.bodyM.color.copy(v.col) }, { p: lineSpot(v, T.order, v.line.length), cb: () => { T.state = 'wait'; T.faceY = Math.PI; } }]);
+  });
+  Object.assign(sim, { phase: 'dispatch', phaseT: 0 });
+  setStep(2); goView('front');
+  narr(`<b>Tahap 3 · Kirim ke VM.</b> Jadwal ${ALGOS[sim.algo].name} siap. Setiap karakter lewat broker, bajunya berubah jadi <b>warna VM tujuannya</b>, lalu antre di depan meja robot itu.`);
+}
+function beginExec() {
+  Object.assign(sim, { phase: 'exec', clock: 0 });
+  setStep(3);
+  narr('<b>Tahap 4 · VM mengeksekusi.</b> Robot memalu kotak karakter paling depan sampai habis. Waktu kerja = panjang task (MI) ÷ kecepatan VM (MIPS). Robot yang antreannya habis duluan akan tidur (menganggur).');
+}
+function finishTask(T) {
+  T.state = 'leave'; T.hop = 0.45;
+  const v = world.vms[T.vm]; v.line = v.line.filter((i) => i !== T.i);
+  if (T.ch.crate) T.ch.crate.visible = false;
+  T.ch.arms.forEach((a, k) => { a.rotation.z = (k ? 1 : -1) * 2.6; });
+  const k = sim.doneCount++;
+  walkTo(T, [{ p: new THREE.Vector3(v.x + 1.1, 0, world.DESK_Z + 0.9) }, { p: doneSpot(k), cb: () => { T.state = 'done'; T.faceY = 0; } }]);
+  v.line.forEach((i, idx) => { const U = world.tasks[i]; walkTo(U, [{ p: lineSpot(v, idx, v.line.length), cb: () => { U.faceY = Math.PI; } }]); });
+}
+function beginDone() {
+  sim.phase = 'done'; setStep(4);
+  const r = sim.result; results[sim.algo] = r; renderCmp();
+  const crit = r.finish.indexOf(r.makespan), v = world.vms[crit];
+  v.w.crown.visible = true; v.nm.el.classList.add('gold');
+  const fc = fcfs(sim.cas).makespan, imp = (fc - r.makespan) / fc * 100;
+  const cmp = sim.algo === 'FCFS' ? '' : (imp >= 0 ? ` Lebih cepat ${imp.toFixed(1)}% dari FCFS.` : ` Lebih lambat ${(-imp).toFixed(1)}% dari FCFS.`);
+  narr(`<b>Tahap 5 · Selesai!</b> Makespan ${ALGOS[sim.algo].name} = <b>${r.makespan.toFixed(3)} s</b>. Robot VM ${crit + 1} memakai mahkota karena paling akhir selesai, jadi dialah yang menentukan makespan.${cmp}`);
+  $('bRun').disabled = false; $('bPause').disabled = true; $('bRun').textContent = '▶ Jalankan lagi';
+  goView('vm');
+}
+
+/* ===== Metrik & grafik (ukuran canvas dihitung sekali per resize) ===== */
+function fitChart(c) {
+  const w = Math.max(1, Math.round(c.clientWidth)), h = +c.dataset.h, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.round(w * dpr), H = Math.round(h * dpr);
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; c.style.height = h + 'px'; }
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); return { x, w, h };
+}
+function updateKpis() {
+  const done = world ? world.tasks.filter((t) => t.state === 'leave' || t.state === 'done').length : 0;
+  $('kDone').textContent = done + '/' + ui.N;
+  const r = sim.result, show = r && sim.phase === 'done';
+  $('kMk').textContent = show ? r.makespan.toFixed(2) + ' s' : (sim.phase === 'exec' ? '…' : '–');
+  $('kWait').textContent = show ? r.avgWait.toFixed(2) + ' s' : '–';
+  $('kUtil').textContent = show ? (r.util * 100).toFixed(1) + '%' : '–';
+}
+const hex = (c) => '#' + c.getHexString();
+function drawGantt() {
+  const c = $('gantt'), { x, w, h } = fitChart(c);
+  const cas = sim.cas; if (!cas) return;
+  const r = sim.result, M = cas.M, padL = 46, padB = 18, rowH = (h - padB - 6) / M, W = w - padL - 8;
+  const maxT = r ? r.makespan : fcfs(cas).makespan;
+  const crit = r ? r.finish.indexOf(r.makespan) : -1;
+  x.font = '11px "JetBrains Mono", monospace'; x.textBaseline = 'middle';
+  for (let j = 0; j < M; j++) {
+    const y = 4 + j * rowH;
+    x.fillStyle = world ? hex(world.vms[j].col) : '#8a9abb'; x.fillText('VM' + (j + 1), 6, y + rowH / 2);
+    x.fillStyle = '#1a2540'; x.fillRect(padL, y + 2, W, rowH - 4);
+    if (!r || sim.phase === 'dispatch') continue;
+    let t = 0;
+    for (const i of r.lists[j]) {
+      const d = cas.tasks[i] / cas.vms[j], shown = Math.min(d, Math.max(0, sim.clock - t));
+      if (shown > 0) {
+        x.fillStyle = sim.phase === 'done' && j === crit ? '#ffd166' : hex(world.vms[j].col);
+        x.fillRect(padL + t / maxT * W, y + 3, Math.max(1, shown / maxT * W - 1), rowH - 6);
+      }
+      t += d;
+    }
+  }
+  x.fillStyle = '#8a9abb'; x.textBaseline = 'alphabetic';
+  x.fillText('0', padL, h - 4); const lab = maxT.toFixed(1) + ' s'; x.fillText(lab, w - 8 - x.measureText(lab).width, h - 4);
+  if (sim.phase === 'exec' || sim.phase === 'done') {
+    const cx = padL + Math.min(1, sim.clock / maxT) * W;
+    x.strokeStyle = '#ffd166'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, 2); x.lineTo(cx, h - padB); x.stroke();
+  }
+}
+function drawConv() {
+  const c = $('conv'), { x, w, h } = fitChart(c);
+  const s = sim.solver; if (!s) { $('convNote').textContent = 'FCFS dan SJF jalan sekali. HHO dan DE memperbaiki jadwal tiap iterasi.'; return; }
+  const hist = s.hist, a = ALGOS[sim.algo], fc = fcfs(sim.cas).makespan;
+  const vals = hist.concat([fc]); let mn = Math.min(...vals), mx = Math.max(...vals); if (mx - mn < 1e-6) { mx += 0.5; mn -= 0.5; }
+  const L = 40, R = 8, Tt = 8, B = 16, len = Math.max(2, s.T + 1);
+  const px = (i) => L + i / (len - 1) * (w - L - R), py = (v) => Tt + (mx - v) / (mx - mn) * (h - Tt - B);
+  x.strokeStyle = '#22304d'; x.lineWidth = 1;
+  for (let k = 0; k <= 2; k++) { const y = Tt + k * (h - Tt - B) / 2; x.beginPath(); x.moveTo(L, y); x.lineTo(w - R, y); x.stroke(); }
+  x.setLineDash([4, 4]); x.strokeStyle = '#a0aec8'; x.beginPath(); x.moveTo(L, py(fc)); x.lineTo(w - R, py(fc)); x.stroke(); x.setLineDash([]);
+  x.fillStyle = '#8a9abb'; x.font = '10px "JetBrains Mono", monospace';
+  x.fillText(mx.toFixed(1), 2, Tt + 4); x.fillText(mn.toFixed(1), 2, h - B); x.fillText('FCFS', w - R - 28, py(fc) - 4);
+  x.fillText('iterasi ' + s.t + '/' + s.T, L, h - 3);
+  x.strokeStyle = '#' + a.color.toString(16).padStart(6, '0'); x.lineWidth = 2; x.beginPath();
+  hist.forEach((v, i) => { const X = a.iter ? px(i) : L; i ? x.lineTo(X, py(v)) : x.moveTo(X, py(v)); });
+  if (!a.iter) x.lineTo(w - R, py(hist[0]));
+  x.stroke();
+  const last = hist[hist.length - 1];
+  $('convNote').textContent = a.iter ? `Makespan terbaik: ${hist[0].toFixed(2)} s → ${last.toFixed(2)} s. Garis putus = FCFS.` : `${a.name} tidak beriterasi: satu jadwal, makespan ${last.toFixed(2)} s.`;
+}
+function renderCmp() {
+  const ks = Object.keys(results), body = $('cmp');
+  if (!ks.length) { body.innerHTML = '<tr><td colspan="4" style="text-align:left;color:var(--muted)">Belum ada hasil. Jalankan satu algoritma atau tekan Bandingkan semua.</td></tr>'; return; }
+  ks.sort((a, b) => results[a].makespan - results[b].makespan);
+  const best = results[ks[0]].makespan;
+  body.innerHTML = ks.map((k) => { const r = results[k];
+    return `<tr><td><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(${ALGOS[k].css});margin-right:6px"></i>${k}</td><td class="${r.makespan === best ? 'win' : ''}">${r.makespan.toFixed(3)}</td><td>${r.avgWait.toFixed(2)}</td><td>${(r.util * 100).toFixed(1)}%</td></tr>`; }).join('');
+}
+
+/* ===== Loop animasi ===== */
+const clk = new THREE.Clock(), tmp = new THREE.Vector3();
+const ease = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const WALK = 4.2;
+function moveChar(T, dt) {
+  const g = T.ch.g;
+  if (!T.path.length) { T.moving = false; }
+  else {
+    const wp = T.path[0]; tmp.subVectors(wp.p, g.position); tmp.y = 0;
+    const d = tmp.length(), st = WALK * dt;
+    if (d <= st) { g.position.x = wp.p.x; g.position.z = wp.p.z; T.path.shift(); if (wp.cb) wp.cb(); }
+    else { tmp.multiplyScalar(st / d); g.position.add(tmp); T.faceY = Math.atan2(tmp.x, tmp.z); }
+    T.moving = true; T.walk += st;
+  }
+  let dy = T.faceY - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 10);
+  const sw = T.moving ? Math.sin(T.walk * 7) * 0.6 : 0;
+  T.ch.legs[0].rotation.x = sw; T.ch.legs[1].rotation.x = -sw;
+  let y = T.moving ? Math.abs(Math.sin(T.walk * 7)) * 0.05 : 0;
+  if (T.hop > 0) { T.hop -= dt; y += Math.sin((0.45 - T.hop) / 0.45 * Math.PI) * 0.5; }
+  if (T.state === 'done' && !T.moving) y += Math.abs(Math.sin(simNow * 3.3 + T.i)) * 0.08;
+  g.position.y = y;
+}
+let simNow = 0;
+function tick() { const dt = Math.min(0.05, clk.getDelta()); simNow += dt; update(dt, simNow); render(); requestAnimationFrame(tick); }
+function update(dt, now) {
+  const sdt = sim.paused ? 0 : dt * ui.speed;
+  ring.rotation.z += dt * (sim.phase === 'schedule' ? 3 : 0.4);
+  if (world) {
+    const W = world;
+    if (sim.phase === 'create') {
+      sim.phaseT += sdt;
+      W.tasks.forEach((T, i) => { const p = Math.min(1, Math.max(0, (sim.phaseT - i * 0.04) / 0.3)); T.ch.g.scale.setScalar(Math.max(0.001, ease(p))); });
+      if (sim.phaseT > ui.N * 0.04 + 1.4) beginSchedule();
+    } else if (sim.phase === 'schedule') {
+      sim.phaseT += sdt;
+      const s = sim.solver, a = ALGOS[sim.algo];
+      if (a.iter) {
+        sim.acc += s.T / 5 * sdt;                 // seluruh iterasi ± 5 detik pada 1×
+        while (sim.acc >= 1 && !s.done) { s.step(); sim.acc -= 1; }
+        const X = s.S.X, spr = popSpread(X), rad = 0.7 + Math.min(1, spr / 1.6) * 3.0;
+        const list = sim.algo === 'HHO' ? birds : cells;
+        list.forEach((b, i) => {
+          const xv = X[i], ang = xv[0] * Math.PI * 2 + i * 2.4 + now * (sim.algo === 'HHO' ? 0.9 : 0.25);
+          const rr = rad * (0.65 + 0.35 * xv[1]);
+          b.g.position.set(Math.cos(ang) * rr, 2.6 + xv[2] * 1.6 + Math.sin(now * 2 + i) * 0.08, Math.sin(ang) * rr);
+          if (b.wL) { const f = Math.sin(now * 16 + i) * 0.7; b.wL.rotation.z = f; b.wR.rotation.z = -f; b.g.rotation.y = -ang; }
+          else b.g.scale.setScalar(1 + Math.sin(now * 4 + i) * 0.12);
+        });
+        bunny.position.y = 3.23 + Math.abs(Math.sin(now * 5)) * 0.15;
+        if (s.done && sim.phaseT > 1) beginDispatch();
+      } else {
+        boss.g.rotation.y = 0.5 + Math.sin(now * 3) * 0.4;
+        const walking = W.tasks.some((T) => T.path.length);
+        if (sim.phaseT > 2 && !walking) beginDispatch();
+      }
+      drawConv();
+    } else if (sim.phase === 'dispatch') {
+      sim.phaseT += sdt;
+      if (W.tasks.every((T) => T.state === 'wait')) beginExec();
+    } else if (sim.phase === 'exec') {
+      sim.clock += sdt * sim.rate;
+      for (const T of W.tasks) {
+        if (T.state === 'wait' && sim.clock >= T.start) T.state = 'run';
+        if (T.state === 'run') {
+          const p = Math.min(1, (sim.clock - T.start) / (T.finish - T.start));
+          if (T.ch.crate) { const k = Math.max(0.05, 1 - p); T.ch.crate.scale.set(T.ch.s * k, T.ch.s * k, T.ch.s * k); T.ch.crate.position.y = 0.96 + T.ch.s * k / 2; }
+          if (sim.clock >= T.finish) finishTask(T);
+        }
+      }
+      if (W.tasks.every((T) => T.state === 'leave' || T.state === 'done')) { sim.clock = sim.result.makespan; beginDone(); }
+    }
+    // jalan semua karakter (tertunda sesuai giliran saat dispatch)
+    for (const T of W.tasks) {
+      if (T.state === 'go' && sim.phaseT < T.delay) continue;
+      moveChar(T, sdt);
+    }
+    // robot VM
+    for (const v of W.vms) {
+      const run = W.tasks.find((T) => T.vm === v.j && T.state === 'run');
+      const left = v.line.length;
+      const w = v.w;
+      if (sim.phase === 'exec' && run) {
+        const hit = Math.sin(now * 12 * Math.min(2, ui.speed));
+        w.armR.rotation.x = -1.3 - hit * 0.9; w.armL.rotation.x = -0.3; w.head.rotation.z = 0; w.head.position.y = 1.32 + Math.max(0, hit) * 0.02;
+        w.eyeM.color.setHex(0x7bd88f); w.ball.material.emissiveIntensity = 0.5 + 0.5 * Math.sin(now * 10);
+        setLabel(v.st, `⚒ antre ${left - 1}`, 'busy');
+      } else if ((sim.phase === 'exec' || sim.phase === 'done') && !left) {
+        w.armR.rotation.x += (0 - w.armR.rotation.x) * 0.1; w.armL.rotation.x = 0; w.head.rotation.z = v.w.crown.visible ? 0 : 0.35;
+        w.eyeM.color.setHex(v.w.crown.visible ? 0xffd166 : 0x334155); w.ball.material.emissiveIntensity = 0.1;
+        setLabel(v.st, v.w.crown.visible ? '👑 terakhir' : 'Zzz', v.w.crown.visible ? 'gold' : 'idle');
+        if (v.w.crown.visible) { w.armL.rotation.x = -2.8 + Math.sin(now * 6) * 0.2; w.armR.rotation.x = -2.8 - Math.sin(now * 6) * 0.2; }
+      } else {
+        w.armR.rotation.x = -0.2; w.armL.rotation.x = 0; w.head.rotation.z = 0; w.eyeM.color.setHex(0x7bd88f);
+        setLabel(v.st, left ? `antre ${left}` : 'siap', 'idle');
+      }
+    }
+    if (sim.phase !== 'idle') drawGantt();
+    $('clock').textContent = sim.clock.toFixed(2) + ' s';
+    updateKpis();
+  }
+  if (camGoal) {
+    camera.position.lerp(camGoal.p, 0.06); controls.target.lerp(camGoal.t, 0.06);
+    if (camera.position.distanceTo(camGoal.p) < 0.05) camGoal = null;
+  }
+}
+function render() { controls.update(); renderer.render(scene, camera); updateLabels(); }
+controls.addEventListener('start', () => { camGoal = null; });
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
+  drawGantt(); drawConv();
+}
+new ResizeObserver(resize).observe(canvas);
+prepare(); renderCmp(); resize(); goView('front', true);
+// Mode uji: #test=DETIK memajukan simulasi secara sintetis (dipakai untuk cek otomatis).
+const mt = /^#test=(\d+)(?:-(\w+))?$/.exec(location.hash);
+if (mt) { if (mt[2]) ui.algo = mt[2]; start(); for (let k = 0; k < +mt[1] * 30; k++) { simNow += 1 / 30; update(1 / 30, simNow); } camGoal && (camera.position.copy(camGoal.p), controls.target.copy(camGoal.t), camGoal = null); }
+tick();
+</script>
+</body>
+</html>
