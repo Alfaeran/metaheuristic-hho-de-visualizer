@@ -95,6 +95,9 @@ public final class CloudSimScenario {
         public double degreeOfImbalance;     // (maks-min)/rata-rata
         public int    finishedCloudlets;
         public double[] vmFinishTime;
+        // Jejak tiap cloudlet yang selesai, untuk grafik Gantt
+        public int[]    cloudletId, cloudletVm;
+        public double[] cloudletStart, cloudletFinish;
     }
 
     /**
@@ -171,6 +174,17 @@ public final class CloudSimScenario {
         o.avgResponseTime = finished.isEmpty() ? 0 : sumResponse / finished.size();
         o.avgWaitingTime  = finished.isEmpty() ? 0 : sumWait / finished.size();
         o.throughput      = makespan > 0 ? finished.size() / makespan : 0;
+
+        final int nf = finished.size();
+        o.cloudletId = new int[nf];       o.cloudletVm = new int[nf];
+        o.cloudletStart = new double[nf]; o.cloudletFinish = new double[nf];
+        for (int i = 0; i < nf; i++) {
+            Cloudlet c = finished.get(i);
+            o.cloudletId[i] = (int) c.getId();
+            o.cloudletVm[i] = (int) c.getVm().getId();
+            o.cloudletStart[i] = c.getStartTime();
+            o.cloudletFinish[i] = c.getFinishTime();
+        }
 
         // Waktu sibuk tiap VM dihitung dari cloudlet yang dijalankannya.
         double[] busy = new double[vms.size()];

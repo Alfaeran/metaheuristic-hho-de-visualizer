@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grafik Simulasi CloudSim</title>
+<link rel="icon" href="data:,">
+<style>
+/* Satu grafik memenuhi layar, dibuat untuk proyektor. Warna datar, tema terang tunggal. */
+:root {
+  --bg: #EDF2EF; --card: #FFFFFF; --ink: #14242B; --mut: #47595F; --grid: #D5DEDA; --soft: #DCE5E1;
+  --hho: #B5451B; --f: "Segoe UI", system-ui, Arial, sans-serif; color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f); display: flex; flex-direction: column; min-height: 100vh; }
+header { background: var(--ink); color: #fff; padding: 9px 28px; display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: center; }
+header b { font-size: 20px; }
+header span { color: #C4D2D6; font-size: 16px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 28px 0; align-items: flex-end; border-bottom: 3px solid var(--ink); }
+#nav button { font: 600 18px var(--f); color: var(--ink); background: var(--soft); border: 0; padding: 9px 16px; cursor: pointer; border-radius: 4px 4px 0 0; }
+#nav button:hover { background: #C6D3CE; }
+#nav button[aria-selected=true] { background: var(--ink); color: #fff; }
+main { flex: 1; padding: 12px 28px 14px; display: flex; flex-direction: column; gap: 9px; min-height: 0; }
+h1 { font-size: clamp(24px, 2.2vw, 40px); line-height: 1.15; margin: 0; }
+.sub { margin: 3px 0 0; font-size: clamp(16px, 1.15vw, 20px); color: var(--mut); }
+#task { margin: 0 0 5px auto; }
+.ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 18px; }
+.ctl button { font: 700 18px var(--f); border: 2px solid var(--ink); background: #fff; color: var(--ink); padding: 5px 13px; border-radius: 4px; cursor: pointer; }
+.ctl button:hover { background: var(--soft); }
+.ctl button[aria-pressed=true] { background: var(--ink); color: #fff; }
+:focus-visible { outline: 4px solid #2F6DB5; outline-offset: 2px; }
+#chart { background: var(--card); border-radius: 4px; flex: 1; min-height: 360px; position: relative; }
+#chart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+svg text { font-family: var(--f); fill: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 18px; }
+.legend span { display: flex; align-items: center; gap: 9px; }
+.legend i { width: 22px; height: 22px; border-radius: 3px; display: block; }
+.bawah { display: flex; flex-wrap: wrap; gap: 10px 30px; justify-content: space-between; align-items: center; font-size: 17px; color: var(--mut); }
+code { font-family: Consolas, monospace; background: var(--soft); color: var(--ink); padding: 2px 8px; border-radius: 3px; }
+details { font-size: 17px; } details[open] { flex-basis: 100%; } summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; background: #fff; }
+th, td { padding: 7px 16px; text-align: right; border-bottom: 1px solid var(--grid); color: var(--ink); } th:first-child, td:first-child { text-align: left; }
+.wrap { overflow: auto; max-height: 42vh; }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; padding: 9px 13px; border-radius: 4px; font-size: 17px; line-height: 1.4; display: none; z-index: 9; max-width: 340px; }
+.simpan { font: 600 16px var(--f); border: 2px solid var(--ink); background: none; color: var(--ink); padding: 6px 13px; border-radius: 4px; cursor: pointer; }
+.simpan:hover { background: var(--soft); }
+</style>
+</head>
+<body>
+<header><b>Simulasi CloudSim dengan Harris Hawks Optimization</b><span id="info"></span></header>
+<nav><div id="nav" role="tablist" style="display:flex;flex-wrap:wrap;gap:4px"></div><div class="ctl" id="task"></div></nav>
+<main>
+  <div><h1 id="judul"></h1><p class="sub" id="sub"></p></div>
+  <div class="ctl" id="alg"></div>
+  <div class="legend" id="leg"></div>
+  <div id="chart"></div>
+  <div class="bawah"><span>Kode: <code id="kode"></code></span><button class="simpan" id="png">Simpan PNG</button>
+  <details><summary>Lihat angka dalam tabel</summary><div class="wrap" id="tabel"></div></details></div>
+</main>
+<div id="tip"></div>
+<script>
+const D = /*DATA*/null;
+const INK = '#14242B', MUT = '#47595F', GRID = '#D5DEDA';
+const WARNA = { HHO: '#B5451B', PSO: '#2F6DB5', GA: '#D99A00', DE: '#2E8B6A', 'Max-Min': '#14242B' };
+const warna = a => WARNA[a] || '#8C9A9F';
+const FASE = [['Eksplorasi', '#2F6DB5'], ['Kepung lunak', '#D99A00'], ['Kepung lunak + tukik', '#2E8B6A'], ['Kepung keras', '#B5451B'], ['Kepung keras + tukik', '#7A4C93']];
+const FASE_IDX = [0, 1, 3, 2, 4]; // urutan enum Java: EXPLORE, SOFT_BESIEGE, HARD_BESIEGE, SOFT_DIVE, HARD_DIVE
+const num = (v, d = 0) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+const $ = i => document.getElementById(i), ukuran = Object.keys(D.kasus).sort((a, b) => a - b);
+let tab = 0, nTask = ukuran[0], alg = 'HHO', W = 1200, H = 600, out = [];
+const K = () => D.kasus[nTask], META = ['HHO', 'PSO', 'GA', 'DE'];
+
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const T = (x, y, s, o = {}) => out.push(`<text x="${x}" y="${y}" font-size="${o.size || 18}" text-anchor="${o.a || 'start'}" font-weight="${o.w || 400}" style="fill:${o.c || INK}"${o.rot ? ` transform="rotate(-90 ${x} ${y})"` : ''}>${esc(s)}</text>`);
+const L = (x1, y1, x2, y2, c = GRID, w = 1, dash = '') => out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${dash}"/>`);
+const R = (x, y, w, h, c, tip = '', r = 0) => out.push(`<rect x="${x}" y="${y}" width="${Math.max(0, w)}" height="${Math.max(0, h)}" rx="${r}" fill="${c}"${tip ? ` data-t="${esc(tip)}"` : ''}/>`);
+function ticks(lo, hi, n = 5) {
+  const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 2.5, 5, 10].map(m => m * p).find(v => v >= raw), a = [];
+  for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) a.push(+v.toFixed(6));
+  return a;
+}
+const legenda = a => { $('leg').innerHTML = a.map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join(''); };
+const tabel = (h, rows) => { $('tabel').innerHTML = '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map(x => `<td>${x}</td>`).join('') + '</tr>').join('') + '</table>'; };
+const teks = (j, s, k) => { $('judul').textContent = j; $('sub').textContent = s; $('kode').textContent = k; };
+const urut = () => Object.entries(K().alg).sort((a, b) => a[1].avg - b[1].avg);
+const pct = v => (v / K().lb - 1) * 100;
+
+/* ---------- 1. Makespan ---------- */
+function gMakespan() {
+  const rows = urut(), [m, mv] = rows[0], lb = K().lb, h = K().alg.HHO;
+  const rank = rows.findIndex(r => r[0] === 'HHO') + 1;
+  teks(`${m} tercepat, HHO di peringkat ${rank} dari ${rows.length}`, `Makespan ${num(+nTask)} task pada ${D.vm} VM. Makin pendek makin baik. Metaheuristik: rata-rata ${D.runs} run, garis tipis = simpangan baku.`, 'CloudSimScenario.run()  →  SimOutcome.makespan');
+  legenda([['HHO', WARNA.HHO], ['PSO', WARNA.PSO], ['GA', WARNA.GA], ['DE', WARNA.DE], ['Max-Min', INK], ['Heuristik lain', '#8C9A9F']]);
+  const l = 150, r = 250, t = 44, b = 56, max = Math.max(...rows.map(x => x[1].avg + x[1].std)), x = v => l + v / max * (W - l - r), bh = (H - t - b) / rows.length;
+  ticks(0, max).forEach(v => { L(x(v), t, x(v), H - b); T(x(v), H - b + 24, num(v), { a: 'middle', size: 16, c: MUT }); });
+  T(l + (W - l - r) / 2, H - 6, 'makespan (detik)', { a: 'middle', size: 17, c: MUT });
+  rows.forEach(([n, v], i) => {
+    const y = t + i * bh + bh * .14, hh = bh * .72, cy = y + hh / 2;
+    R(x(0), y, x(v.avg) - x(0), hh, warna(n), `${n}|Makespan ${num(v.avg, 1)} s|${num(pct(v.avg), 1)}% di atas batas bawah${v.meta ? `|Simpangan baku ${num(v.std, 1)} s` : ''}`, 3);
+    if (v.std) { L(x(v.avg - v.std), cy, x(v.avg + v.std), cy, INK, 2.5); L(x(v.avg - v.std), cy - 7, x(v.avg - v.std), cy + 7, INK, 2.5); L(x(v.avg + v.std), cy - 7, x(v.avg + v.std), cy + 7, INK, 2.5); }
+    T(l - 14, cy + 7, n, { a: 'end', size: 21, w: n === 'HHO' ? 800 : 600 });
+    T(x(v.avg + v.std) + 12, cy + 7, `${num(v.avg)} s  (+${num(pct(v.avg), 1)}%)`, { size: 20, w: 700 });
+  });
+  L(x(lb), t - 8, x(lb), H - b, INK, 3, '9 6'); T(x(lb), t - 16, `batas bawah ${num(lb)} s`, { a: 'middle', size: 18, w: 700 });
+  tabel(['Algoritma', 'Makespan (s)', 'Simpangan baku', 'Di atas batas bawah', 'Utilisasi', 'Imbalance', 'Respons (s)'], rows.map(([n, v]) => [n, num(v.avg, 1), v.meta ? num(v.std, 1) : '-', num(pct(v.avg), 1) + '%', num(v.util * 100, 1) + '%', num(v.imb, 3), num(v.resp, 1)]));
+}
+
+/* ---------- 2. Konvergensi ---------- */
+function gKonvergensi() {
+  const k = K(), mm = k.alg['Max-Min'].avg, ser = META.map(n => [n, k.alg[n].kurva]), best = ser.slice().sort((a, b) => a[1].at(-1) - b[1].at(-1))[0];
+  const h = k.alg.HHO.kurva, turun = (1 - h.at(-1) / h[0]) * 100;
+  teks(`HHO turun ${num(turun, 1)}%, tetapi semua metaheuristik masih di atas Max-Min`.replace(', tetapi semua metaheuristik masih di atas Max-Min', best[1].at(-1) > mm ? ', tetapi semua metaheuristik masih di atas Max-Min' : `. Terbaik: ${best[0]}`),
+    `Makespan terbaik yang ditemukan sampai tiap iterasi, rata-rata ${D.runs} run, ${num(+nTask)} task. Garis putus-putus dihitung tanpa iterasi.`, 'HarrisHawksOptimization.optimize()  →  convergenceCurve');
+  legenda(ser.map(([n]) => [n, warna(n)]));
+  const l = 100, r = 190, t = 24, b = 60, lo = k.lb * .95, hi = Math.max(...ser.map(s => s[1][0])) * 1.02;
+  const x = i => l + i / 100 * (W - l - r), y = v => t + (hi - v) / (hi - lo) * (H - t - b);
+  ticks(lo, hi).forEach(v => { L(l, y(v), W - r, y(v)); T(l - 12, y(v) + 6, num(v), { a: 'end', size: 17, c: MUT }); });
+  for (let i = 0; i <= 5; i++) T(x(i * 20), H - b + 26, num(i * D.iter / 5), { a: 'middle', size: 17, c: MUT });
+  T(l + (W - l - r) / 2, H - 6, 'iterasi', { a: 'middle', size: 18, c: MUT }); T(24, t + (H - t - b) / 2, 'makespan terbaik (detik)', { a: 'middle', size: 17, c: MUT, rot: 1 });
+  const lab = [['Max-Min', mm], ['batas bawah', k.lb], ...ser.map(([n, c]) => [n, c.at(-1)])].map(([n, v]) => ({ n, v, y: y(v) })).sort((a, b2) => a.y - b2.y);
+  for (let i = 1; i < lab.length; i++) lab[i].y = Math.max(lab[i].y, lab[i - 1].y + 23);
+  for (let i = lab.length - 1, m = H - b + 6; i >= 0; i--) { lab[i].y = Math.min(lab[i].y, m); m = lab[i].y - 23; }
+  L(l, y(mm), W - r, y(mm), INK, 3, '10 6'); L(l, y(k.lb), W - r, y(k.lb), MUT, 2, '3 5');
+  ser.slice().reverse().forEach(([n, c]) => out.push(`<polyline fill="none" stroke="${warna(n)}" stroke-width="${n === 'HHO' ? 5 : 3.2}" stroke-linejoin="round" points="${c.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')}"/>`));
+  lab.forEach(o => { out.push(`<circle cx="${W - r + 10}" cy="${o.y}" r="6" fill="${WARNA[o.n] || MUT}"/>`); T(W - r + 23, o.y + 6, `${o.n} ${num(o.v)}`, { size: 18, w: o.n === 'HHO' ? 800 : 600 }); });
+  for (let i = 0; i <= 100; i++) out.push(`<rect x="${x(i) - (W - l - r) / 200}" y="${t}" width="${(W - l - r) / 100}" height="${H - t - b}" fill="transparent" data-x="${x(i)}" data-t="${esc(`Iterasi ${num(Math.max(1, i / 100 * D.iter))}|` + ser.map(([n, c]) => `${n}: ${num(c[i], 1)} s`).join('|'))}"/>`);
+  L(0, t, 0, H - b, INK, 1.5); out[out.length - 1] = out.at(-1).replace('<line', '<line id="cross" visibility="hidden" pointer-events="none"');
+  tabel(['Iterasi', ...META], [0, 10, 20, 40, 60, 80, 100].map(i => [num(Math.max(1, i / 100 * D.iter)), ...ser.map(s => num(s[1][i], 1))]));
+}
+
+/* ---------- 3. Gantt ---------- */
+function gGantt() {
+  const k = K(), a = k.alg[alg], fin = Array(D.vm).fill(0); a.gantt.forEach(g => { fin[g[0]] = Math.max(fin[g[0]], g[2]); });
+  const worst = fin.indexOf(Math.max(...fin)), urutVm = [...Array(D.vm).keys()].sort((p, q) => k.mips[q] - k.mips[p] || p - q);
+  const nMin = Math.min(...fin);
+  teks(`${alg}: VM ${worst} selesai terakhir di ${num(a.mk)} detik`, `Setiap kotak = satu cloudlet dari CloudSim${a.meta ? `, run terbaik dari ${D.runs}` : ''}. VM paling cepat bebas di ${num(nMin)} detik. Ruang kosong di kanan = VM menganggur.`, 'Cloudlet.getStartTime() dan getFinishTime() pada CloudSimScenario.run()');
+  legenda([['Cloudlet', warna(alg)], ['VM penentu makespan', INK]]);
+  const l = 178, r = 30, t = 34, b = 54, max = Math.max(...Object.values(k.alg).map(v => v.mk).filter((v, i, s) => v <= Math.min(...s) * 2.2), a.mk);
+  const x = v => l + v / max * (W - l - r), rh = (H - t - b) / D.vm;
+  ticks(0, max, 7).forEach(v => { L(x(v), t, x(v), H - b); T(x(v), H - b + 24, num(v), { a: 'middle', size: 16, c: MUT }); });
+  T(l + (W - l - r) / 2, H - 6, 'waktu simulasi (detik)', { a: 'middle', size: 17, c: MUT });
+  const row = {}; urutVm.forEach((v, i) => { row[v] = i; T(l - 12, t + i * rh + rh * .7, `VM ${v} · ${num(k.mips[v])}`, { a: 'end', size: Math.min(17, rh * .72), w: v === worst ? 800 : 500 }); });
+  T(l - 12, t - 12, 'VM · MIPS', { a: 'end', size: 15, c: MUT });
+  a.gantt.forEach(g => { const w = x(g[2]) - x(g[1]), c = g[0] === worst ? INK : (alg === 'Max-Min' ? '#6E858C' : warna(alg)); R(x(g[1]), t + row[g[0]] * rh + rh * .1, Math.max(.8, w - (w > 5 ? 2 : .4)), rh * .8, c, `Cloudlet ${g[3]}|VM ${g[0]} (${num(k.mips[g[0]])} MIPS)|Panjang ${num(k.len[g[3]])} MI|Mulai ${num(g[1])} s, selesai ${num(g[2])} s`); if (w > 46 && rh > 15) T(x(g[1]) + w / 2, t + row[g[0]] * rh + rh * .7, g[3], { a: 'middle', size: Math.min(14, rh * .6), c: '#fff' }); });
+  if (alg === 'Max-Min') legenda([['Cloudlet', '#6E858C'], ['VM penentu makespan', INK]]);
+  L(x(a.mk), t - 4, x(a.mk), H - b, INK, 3); T(Math.min(x(a.mk), W - r) - 8, t - 12, `makespan ${num(a.mk)} s`, { a: 'end', size: 18, w: 700 });
+  L(x(k.lb), t, x(k.lb), H - b, MUT, 2, '4 5');
+  tabel(['VM', 'MIPS', 'Jumlah cloudlet', 'Selesai (s)'], urutVm.map(v => ['VM ' + v, num(k.mips[v]), a.gantt.filter(g => g[0] === v).length, num(fin[v])]));
+}
+
+/* ---------- 4. Utilisasi & imbalance ---------- */
+function gBeban() {
+  const rows = urut().sort((a, b) => b[1].util - a[1].util), h = K().alg.HHO;
+  teks(`VM bekerja ${num(h.util * 100, 1)}% dari waktu pada HHO, ${num(rows[0][1].util * 100, 1)}% pada ${rows[0][0]}`, `${num(+nTask)} task. Kiri: makin panjang makin baik. Kanan: makin pendek berarti beban antar-VM makin merata.`, 'SimOutcome.avgVmUtilization dan degreeOfImbalance');
+  legenda([['HHO', WARNA.HHO], ['PSO', WARNA.PSO], ['GA', WARNA.GA], ['DE', WARNA.DE], ['Max-Min', INK], ['Heuristik lain', '#8C9A9F']]);
+  const half = (W - 60) / 2, t = 48, b = 20, bh = (H - t - b) / rows.length;
+  [['Utilisasi VM rata-rata', 'util', 1, v => num(v * 100, 1) + '%', 20], ['Degree of imbalance (maks − min) ÷ rata-rata', 'imb', Math.max(...rows.map(r => r[1].imb)), v => num(v, 3), 40 + half]].forEach(([nm, key, max, fmt, ox]) => {
+    const l = ox + 130, w = half - 240; T(ox + 4, 26, nm, { size: 21, w: 700 });
+    R(l, t, 2, H - t - b, INK);
+    rows.forEach(([n, v], i) => { const y = t + i * bh + bh * .15; if (key === 'util') R(l, y, w, bh * .7, '#E6ECE9'); R(l, y, v[key] / max * w, bh * .7, warna(n), `${n}|${nm}: ${fmt(v[key])}`, 3); T(l - 12, y + bh * .35 + 7, n, { a: 'end', size: 19, w: n === 'HHO' ? 800 : 600 }); T(l + (key === 'util' ? 1 : v[key] / max) * w + 10, y + bh * .35 + 7, fmt(v[key]), { size: 20, w: 700 }); });
+  });
+  tabel(['Algoritma', 'Utilisasi', 'Imbalance'], rows.map(([n, v]) => [n, num(v.util * 100, 2) + '%', num(v.imb, 4)]));
+}
+
+/* ---------- 5. Fase HHO ---------- */
+function gFase() {
+  const f = K().fase, n = f.length, akhir = f.findLastIndex(r => r[0] > 0);
+  teks(`Eksplorasi berhenti sebelum iterasi ${num((akhir + 1) * D.iter / n)}, sisanya menyerang`, `Porsi taktik ${D.n} hawk pada satu run, ${num(+nTask)} task. Garis hitam = batas energi 2(1 − t/T). Eksplorasi hanya terjadi bila |E| ≥ 1.`, 'HarrisHawksOptimization.optimize()  →  absE >= 1.0 ? EXPLORE : 4 taktik');
+  legenda(FASE);
+  const l = 100, r = 100, t = 24, b = 60, x = i => l + i / n * (W - l - r), y = v => t + (1 - v) * (H - t - b);
+  for (let i = 0; i <= 4; i++) { L(l, y(i / 4), W - r, y(i / 4)); T(l - 12, y(i / 4) + 6, i * 25 + '%', { a: 'end', size: 17, c: MUT }); T(W - r + 12, y(i / 4) + 6, num(i / 2, 1), { size: 17, c: MUT }); }
+  f.forEach((c, i) => { let acc = 0; FASE_IDX.forEach((e, j) => { const v = c[e]; R(x(i) + .8, y(acc + v), x(1) - x(0) - 1.6, y(acc) - y(acc + v) - .6, FASE[j][1], `Iterasi ${num(i * D.iter / n + 1)} sampai ${num((i + 1) * D.iter / n)}|` + FASE.map((q, z) => `${q[0]}: ${num(c[FASE_IDX[z]] * 100, 1)}%`).join('|')); acc += v; }); });
+  L(x(0), y(1), x(n), y(0), '#fff', 8); L(x(0), y(1), x(n), y(0), INK, 4);
+  for (let i = 0; i <= 5; i++) T(l + i / 5 * (W - l - r), H - b + 26, num(i * D.iter / 5), { a: 'middle', size: 17, c: MUT });
+  T(l + (W - l - r) / 2, H - 6, 'iterasi', { a: 'middle', size: 18, c: MUT }); T(26, t + (H - t - b) / 2, 'porsi hawk', { a: 'middle', size: 18, c: MUT, rot: 1 }); T(W - 22, t + (H - t - b) / 2, 'batas |E|', { a: 'middle', size: 18, c: MUT, rot: 1 });
+  tabel(['Iterasi', ...FASE.map(q => q[0])], [0, .1, .2, .3, .4, .5, .6, .8, .98].map(q => { const i = Math.min(n - 1, Math.floor(q * n)); return [num(i * D.iter / n + 1), ...FASE_IDX.map(e => num(f[i][e] * 100, 1) + '%')]; }));
+}
+
+/* ---------- 6. Skala ---------- */
+function gSkala() {
+  const S = ['Max-Min', ...META], val = (n, a) => (D.kasus[n].alg[a].avg / D.kasus[n].lb - 1) * 100, last = ukuran.at(-1);
+  const o = META.slice().sort((p, q) => val(last, p) - val(last, q));
+  teks(`Pada ${num(+last)} task, urutan metaheuristik: ${o.join(', ')}`, `Jarak makespan ke batas bawah untuk tiap jumlah task. Makin pendek makin baik. Max-Min sebagai pembanding heuristik.`, 'GrafikSimulasi.jalankan(nTask, runs, iter)');
+  legenda(S.map(a => [a, warna(a)]));
+  const l = 90, r = 30, t = 30, b = 56, max = Math.max(...ukuran.flatMap(n => S.map(a => val(n, a)))) * 1.1, gw = (W - l - r) / ukuran.length, bw = gw * .8 / S.length, y = v => H - b - v / max * (H - t - b);
+  ticks(0, max).forEach(v => { L(l, y(v), W - r, y(v)); T(l - 12, y(v) + 6, num(v) + '%', { a: 'end', size: 17, c: MUT }); });
+  T(24, t + (H - t - b) / 2, 'di atas batas bawah', { a: 'middle', size: 17, c: MUT, rot: 1 });
+  ukuran.forEach((n, i) => { S.forEach((a, j) => { const v = val(n, a), x = l + i * gw + gw * .1 + j * bw; R(x + 2, y(v), bw - 4, H - b - y(v), warna(a), `${a}, ${num(+n)} task|+${num(v, 1)}%|Makespan ${num(D.kasus[n].alg[a].avg, 1)} s`, 3); T(x + bw / 2, y(v) - 8, num(v, bw < 50 ? 0 : 1) + '%', { a: 'middle', size: Math.max(13, Math.min(18, bw * .3)), w: 700 }); }); T(l + (i + .5) * gw, H - b + 32, num(+n) + ' task', { a: 'middle', size: 21, w: 700 }); });
+  L(l, H - b, W - r, H - b, INK, 2);
+  tabel(['Task', ...S], ukuran.map(n => [num(+n), ...S.map(a => '+' + num(val(n, a), 1) + '%')]));
+}
+
+const TAB = [['Makespan', gMakespan], ['Konvergensi', gKonvergensi], ['Gantt VM', gGantt], ['Beban VM', gBeban], ['Fase HHO', gFase], ['Skala task', gSkala]];
+function gambar() {
+  const alat = $('chart'); $('leg').innerHTML = '';
+  $('alg').style.display = tab === 2 ? '' : 'none'; $('task').style.visibility = tab === 5 ? 'hidden' : '';
+  [...$('nav').children].forEach((b, i) => b.setAttribute('aria-selected', i === tab));
+  [...$('task').querySelectorAll('button')].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === nTask));
+  [...$('alg').querySelectorAll('button')].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === alg));
+  /* koordinat SVG: lebar logis 1000..1300, jadi teks membesar di layar lebar dan tidak bertabrakan di layar sempit */
+  const bw = alat.clientWidth || 1200, bh = alat.clientHeight || 600, s = bw > 1300 ? 1300 / bw : Math.max(1, 1000 / bw); W = bw * s; H = bh * s; out = [];
+  TAB[tab][1]();
+  /* judul dan legenda bisa mengubah tinggi area, jadi ukur sekali lagi */
+  const bw2 = alat.clientWidth, bh2 = alat.clientHeight; if (Math.abs(bw2 - bw) + Math.abs(bh2 - bh) > 2) { W = bw2 * s; H = bh2 * s; out = []; TAB[tab][1](); }
+  alat.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc($('judul').textContent)}">${out.join('')}</svg>`;
+}
+$('info').textContent = `${D.dc} datacenter, ${D.vm} VM, ${D.n} hawk, ${D.iter} iterasi, ${D.runs} run. Dijalankan ${D.waktu}`;
+TAB.forEach(([n], i) => { const b = document.createElement('button'); b.textContent = (i + 1) + '. ' + n; b.setAttribute('role', 'tab'); b.onclick = () => pilih(i); $('nav').appendChild(b); });
+$('task').innerHTML = '<span>Jumlah task</span>' + ukuran.map(n => `<button data-v="${n}">${num(+n)}</button>`).join('');
+$('alg').innerHTML = '<span>Algoritma</span>' + Object.keys(K().alg).map(n => `<button data-v="${n}">${n}</button>`).join('');
+$('task').onclick = e => { if (e.target.dataset.v) { nTask = e.target.dataset.v; gambar(); } };
+$('alg').onclick = e => { if (e.target.dataset.v) { alg = e.target.dataset.v; gambar(); } };
+function pilih(i) { tab = Math.max(0, Math.min(TAB.length - 1, i)); history.replaceState(null, '', '#' + (tab + 1)); gambar(); }
+addEventListener('keydown', e => { if (e.key >= '1' && e.key <= '6') pilih(+e.key - 1); else if (e.key === 'ArrowRight') pilih(tab + 1); else if (e.key === 'ArrowLeft') pilih(tab - 1); });
+addEventListener('hashchange', () => { const n = parseInt(location.hash.slice(1), 10); if (n) pilih(n - 1); });
+addEventListener('resize', gambar);
+document.querySelector('details').addEventListener('toggle', gambar);
+const tip = $('tip');
+$('chart').addEventListener('mousemove', e => {
+  const t = e.target.dataset && e.target.dataset.t, c = document.getElementById('cross');
+  if (!t) { tip.style.display = 'none'; if (c) c.setAttribute('visibility', 'hidden'); return; }
+  const p = t.split('|'); tip.innerHTML = '<b>' + p[0] + '</b>' + p.slice(1).map(x => '<br>' + x).join('');
+  tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 18, innerWidth - tip.offsetWidth - 10) + 'px'; tip.style.top = Math.min(e.clientY + 18, innerHeight - tip.offsetHeight - 10) + 'px';
+  if (c && e.target.dataset.x) { c.setAttribute('x1', e.target.dataset.x); c.setAttribute('x2', e.target.dataset.x); c.setAttribute('visibility', 'visible'); }
+});
+$('chart').addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+$('png').onclick = () => {
+  const s = new XMLSerializer().serializeToString($('chart').firstChild), g = new Image(), k = 2;
+  g.onload = () => {
+    const c = document.createElement('canvas'); c.width = W * k; c.height = (H + 96) * k; const x = c.getContext('2d'); x.scale(k, k);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H + 96); x.fillStyle = INK; x.font = '700 28px "Segoe UI",Arial'; x.fillText($('judul').textContent, 24, 40, W - 48);
+    let lx = 24; x.font = '18px "Segoe UI",Arial'; [...$('leg').children].forEach(q => { x.fillStyle = q.querySelector('i').style.background; x.fillRect(lx, 60, 18, 18); x.fillStyle = INK; x.fillText(q.textContent, lx + 26, 75); lx += 56 + x.measureText(q.textContent).width; });
+    x.drawImage(g, 0, 96, W, H); const a = document.createElement('a'); a.download = `grafik-${TAB[tab][0].toLowerCase().replace(/ /g, '-')}-${nTask}task.png`; a.href = c.toDataURL('image/png'); a.click();
+  };
+  g.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.replace('<svg ', `<svg width="${W}" height="${H}" `).replace(/<text /g, '<text font-family="Segoe UI, Arial" '));
+};
+tab = Math.max(0, Math.min(5, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+gambar();
+</script>
+</body>
+</html>
