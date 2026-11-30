@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harris Hawks Optimization di CloudSim</title>
+<meta name="description" content="Presentasi 3D interaktif Kelompok 2: Harris Hawks Optimization untuk penjadwalan task di CloudSim.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-theme="sun">
+<canvas id="gl" aria-label="Adegan 3D, seret untuk memutar"></canvas>
+<div id="labels"></div>
+<main id="stage">
+
+<section class="slide" data-scene="cover" data-theme="sun" data-sec="Pembuka" data-name="Sampul" data-rect="700,60,880,760">
+  <div class="col" style="width:720px;top:72px;gap:28px">
+    <h1 class="in">Harris<br>Hawks<br>Optimization</h1>
+    <p class="in" style="--d:.1s;font-size:33px;width:560px">untuk penjadwalan task cloud, diuji di <b>CloudSim</b></p>
+    <div class="team in" style="--d:.2s"><b>Kelompok 2, Sistem Optimasi Komputasi Awan</b><br>Muhammad Fatihul Qolbi Ash Shiddiqi<br>Kaisar Hanif Pratama<br>Mochammad Atha Tajuddin<br>Yuan Banny Albyan<br>M. Alfaeran Auriga Ruswandi</div>
+  </div>
+</section>
+
+<section class="slide" data-scene="roles" data-theme="day" data-sec="Perburuan" data-name="Medan, elang, kelinci" data-rect="670,90,900,710">
+  <div class="col">
+    <h2 class="in">Mencari solusi seperti berburu di pegunungan</h2>
+    <p class="in" style="--d:.1s"><b>Medan</b> adalah semua kemungkinan solusi. Ketinggian adalah biayanya.</p>
+    <p class="in" style="--d:.16s"><b>Elang</b> adalah calon solusi. Kawanan mencicipi banyak titik sekaligus.</p>
+    <p class="in" style="--d:.22s"><b>Kelinci</b> adalah solusi terbaik yang sudah ditemukan. Ia berpindah setiap ada temuan yang lebih baik.</p>
+    <p class="in hl" style="--d:.28s"><b>Makin rendah dan gelap, makin baik.</b></p>
+  </div>
+</section>
+
+<section class="slide" data-scene="alone" data-theme="day" data-sec="Perburuan" data-name="Sendiri atau berkawan" data-rect="670,90,900,710">
+  <div class="col">
+    <h2 class="in">Satu elang mudah terjebak di lembah yang salah</h2>
+    <p class="in" style="--d:.1s">Penjelajah tunggal hanya melihat lereng di dekatnya. Kawanan membandingkan banyak lembah sebelum memilih.</p>
+    <div class="chips in" style="--d:.16s"><button class="chip" data-v="1">1 elang</button><button class="chip" data-v="12">12 elang, HHO</button></div>
+    <div class="stats in" style="--d:.22s"><div><b data-o="best">0</b><span>biaya terbaik</span></div><div><b data-o="step">0</b><span>langkah</span></div></div>
+    <p class="small in" data-o="msg" style="--d:.28s;min-height:30px"></p>
+    <p class="in" style="--d:.3s">Dari 1000 percobaan di medan ini, lembah terdalam ditemukan <b>27%</b> oleh satu elang dan <b class="hl">55%</b> oleh HHO.</p>
+  </div>
+</section>
+
+<section class="slide" data-scene="energy" data-theme="day" data-sec="Perburuan" data-name="Energi kelinci" data-rect="650,110,920,670">
+  <div class="col" style="width:540px;top:52px;gap:18px">
+    <h2 class="in">Energi kelinci menentukan taktik</h2>
+    <code class="eq in" style="--d:.08s">E = 2 E₀ (1 − t/T)<br>E₀ ~ U(−1, 1)</code>
+    <p class="in" style="--d:.14s">Setelah separuh iterasi, |E| tidak mungkin mencapai 1. HHO dipaksa berhenti menjelajah.</p>
+    <div class="in" style="--d:.2s"><input type="range" min="0" max="100" value="0" aria-label="Waktu t per T"></div>
+    <div class="stats in" style="--d:.2s"><div><b data-o="t">0</b><span>t/T</span></div><div><b data-o="env">2</b><span>batas |E|</span></div></div>
+    <ul class="leg in" style="--d:.26s;gap:3px;font-size:21px">
+      <li><i class="c1"></i>Eksplorasi<b data-c="EXPLORE"></b></li><li><i class="c2"></i>Kepung lunak<b data-c="SOFT"></b></li><li><i class="c4"></i>Kepung lunak + tukik<b data-c="SOFTDIVE"></b></li><li><i class="c3"></i>Kepung keras<b data-c="HARD"></b></li><li><i class="c5"></i>Kepung keras + tukik<b data-c="HARDDIVE"></b></li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide" data-scene="tactics" data-theme="day" data-sec="Perburuan" data-name="Lima taktik" data-rect="700,110,870,690">
+  <div class="col" style="width:590px">
+    <h2 class="in">Lima cara elang bergerak</h2>
+    <div class="chips in" style="--d:.08s"><button class="chip" data-v="EXPLORE">Eksplorasi</button><button class="chip" data-v="SOFT">Kepung lunak</button><button class="chip" data-v="HARD">Kepung keras</button><button class="chip" data-v="SOFTDIVE">Lunak + tukik</button><button class="chip" data-v="HARDDIVE">Keras + tukik</button></div>
+    <p class="in" style="--d:.14s;font-size:30px"><b data-o="cond"></b></p>
+    <code class="eq in" data-o="eq" style="--d:.18s;min-height:92px;font-size:21px"></code>
+    <p class="in" data-o="txt" style="--d:.22s;min-height:115px"></p>
+    <p class="small in" style="--d:.26s">Titik berwarna adalah tempat mendarat yang dihitung dari persamaan. r adalah peluang kelinci lolos, J kekuatan lompatnya, X<sub>m</sub> rata-rata posisi kawanan.</p>
+  </div>
+</section>
+
+<section class="slide" data-scene="levy" data-theme="day" data-sec="Perburuan" data-name="Lévy flight" data-rect="620,110,950,700">
+  <div class="col" style="width:520px">
+    <h2 class="in">Lévy flight: pendek, pendek, lalu lompat jauh</h2>
+    <p class="in" style="--d:.1s">Saat menukik, elang memakai langkah Lévy dengan β = 1,5. Lompatan jauh yang jarang inilah yang membuatnya bisa keluar dari lembah lokal.</p>
+    <div class="stats in" style="--d:.16s"><div><b data-o="G"></b><span>langkah Gauss terjauh</span></div><div><b data-o="L" class="hl"></b><span>langkah Lévy terjauh</span></div></div>
+    <p class="small in" style="--d:.22s">Dibanding median langkahnya sendiri. 240 langkah, median disamakan, skala gambar sama.</p>
+  </div>
+</section>
+
+<section class="slide" data-scene="live" data-theme="day" data-sec="Perburuan" data-name="HHO berjalan langsung" data-rect="670,90,900,710">
+  <div class="col">
+    <h2 class="in">HHO berjalan langsung</h2>
+    <div class="chips in" style="--d:.08s"><button class="chip" data-v="sphere">Sphere</button><button class="chip" data-v="rastrigin">Rastrigin</button><button class="chip" data-v="ackley">Ackley</button><button class="chip" data-v="shekel">Shekel</button></div>
+    <div class="stats in" style="--d:.14s;gap:26px 44px"><div><b data-o="t"></b><span>iterasi</span></div><div><b data-o="env"></b><span>batas |E|</span></div><div><b data-o="best"></b><span>biaya terbaik</span></div><div><b data-o="ev"></b><span>evaluasi fungsi</span></div></div>
+    <div class="in" style="--d:.2s"><canvas width="560" height="30" aria-label="Porsi taktik pada iterasi ini"></canvas>
+    <p class="small">Porsi taktik 18 elang pada iterasi ini, warnanya sama dengan slide sebelumnya.</p></div>
+    <div class="chips in" style="--d:.24s"><button class="act" data-o="play">Jeda</button><button class="act" data-o="step">Satu langkah</button><button class="act" data-o="reset">Ulangi</button></div>
+  </div>
+</section>
+
+<section class="slide wide" data-scene="cloud" data-theme="deep" data-sec="Masalah nyata" data-name="Skenario CloudSim" data-rect="540,170,1020,630">
+  <div class="col" style="width:480px">
+    <h2 class="in" style="width:700px">Kini medannya adalah cloud</h2>
+    <p class="in" style="--d:.1s;width:430px">Broker memutuskan setiap task dikerjakan VM mana. Di sinilah HHO bekerja.</p>
+    <table class="params in" style="--d:.16s;width:430px"><tr><td>Datacenter</td><td>5 × 4 host</td></tr><tr><td>VM</td><td>20</td></tr><tr><td>Kecepatan VM</td><td>500–2000 MIPS</td></tr><tr><td>RAM VM</td><td>1024 MB</td></tr><tr><td>Jumlah task</td><td>100–1000</td></tr><tr><td>Panjang task</td><td>780.000 MI ±50%</td></tr><tr><td>Simulator</td><td>CloudSim Plus 8.5.7</td></tr></table>
+  </div>
+</section>
+
+<section class="slide wide" data-scene="stack" data-theme="deep" data-sec="Masalah nyata" data-name="Makespan" data-rect="650,90,920,720">
+  <div class="col" style="width:560px;gap:20px;top:52px">
+    <h2 class="in" style="width:540px">Makespan: menara yang selesai terakhir</h2>
+    <p class="in" style="--d:.08s">100 task ditumpuk di 20 VM. Tinggi kotak = panjang task ÷ MIPS.</p>
+    <div class="chips in" style="--d:.14s"><button class="chip" data-v="maxmin">Max-Min</button><button class="chip" data-v="fcfs">FCFS</button><button class="chip" data-v="hho">HHO</button><button class="chip" data-v="rr">Round-Robin</button></div>
+    <div class="stats in" style="--d:.2s;gap:16px 34px"><div><b data-o="mk"></b><span>makespan</span></div><div><b data-o="gap"></b><span>di atas batas bawah</span></div><div><b data-o="util"></b><span>utilisasi VM</span></div></div>
+    <ul class="leg in" style="--d:.26s;grid-template-columns:1fr 1fr 1fr;font-size:19px;width:560px"><li><i style="background:#F3B229"></i>2000 MIPS</li><li><i style="background:#5DA894"></i>1500 MIPS</li><li><i style="background:#6FA3DB"></i>1000 MIPS</li><li><i style="background:#D7DEDB"></i>500 MIPS</li><li><i style="background:#E2552B"></i>penentu</li></ul>
+    <p class="small in">Dihitung dengan model objektif. HHO: satu run, seed 700000.</p>
+  </div>
+</section>
+
+<section class="slide wide" data-scene="key" data-theme="deep" data-sec="Masalah nyata" data-name="Random key" data-rect="640,110,930,690">
+  <div class="col" style="width:500px;gap:18px;top:52px">
+    <h2 class="in" style="width:540px">Dari angka desimal ke jadwal</h2>
+    <p class="in" style="--d:.08s">HHO bergerak di ruang kontinu, jadwal bersifat diskret. Jembatannya <b>random key</b>: task i masuk ke VM ⌊xᵢ⌋.</p>
+    <table class="in" style="--d:.14s"><thead><tr><th>xᵢ</th><th>jadwal</th></tr></thead><tbody data-o="vec"></tbody></table>
+    <div class="in" style="--d:.2s"><p class="small">Geser semua x sebesar <b data-o="d"></b></p><input type="range" min="0" max="100" value="0" aria-label="Geser nilai x"></div>
+    <div class="stats in" style="--d:.2s"><div><b data-o="mv" class="hl"></b><span>task berpindah VM</span></div></div>
+  </div>
+</section>
+
+<section class="slide" data-scene="layers" data-theme="day" data-sec="Hasil uji" data-name="Empat lapis pengujian" data-rect="790,90,760,710">
+  <div class="col" style="width:640px">
+    <h2 class="in">Diuji berlapis, dari rumus sampai simulasi</h2>
+    <ol class="say">
+      <li class="in" style="--d:.08s"><b>A. Korektheid</b>20 test case, masing-masing mengunci satu sifat dari persamaan paper.</li>
+      <li class="in" style="--d:.14s"><b>B. Fungsi standar</b>F1–F23, N=30, T=500, 30 run, uji Wilcoxon α=0,05.</li>
+      <li class="in" style="--d:.2s"><b>C. Penjadwalan di CloudSim</b>100–1000 task, 10 run, metrik dari hasil simulasi.</li>
+      <li class="in" style="--d:.26s"><b>D. Performa</b>Waktu terhadap dimensi, populasi, iterasi, dan jumlah task.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="slide" data-scene="wells" data-theme="day" data-sec="Hasil uji" data-name="Fungsi F1–F13" data-rect="90,225,1420,580">
+  <div class="col" style="width:1420px;gap:12px">
+    <h2 class="in" style="max-width:none">HHO mengebor jauh lebih dalam di F1–F13</h2>
+    <p class="in" style="--d:.1s">Rata-rata galat 30 run, skala log. HHO menang <b>39 dari 39</b> perbandingan, pesaing tertahan di sekitar permukaan.</p>
+    <ul class="leg row-leg in" style="--d:.16s"><li><i class="c3"></i>HHO</li><li><i class="c1"></i>PSO</li><li><i class="c2"></i>GA</li><li><i class="c4"></i>DE</li></ul>
+  </div>
+  <div class="foot" style="bottom:72px"><p class="small" style="font-size:18px;text-align:right">F8 tidak digambar karena optimumnya negatif (−12.569). HHO −12.500, pesaing terbaik GA −9.390.</p></div>
+</section>
+
+<section class="slide" data-scene="grid" data-theme="day" data-sec="Hasil uji" data-name="69 perbandingan" data-rect="100,280,1400,520">
+  <div class="col" style="width:1420px">
+    <h2 class="in" style="max-width:none">Dari 69 perbandingan, HHO menang 43</h2>
+    <div class="stats in" style="--d:.1s;gap:70px"><div><b style="font-size:76px;color:#1F6B50">43</b><span>menang (balok tinggi)</span></div><div><b style="font-size:76px;color:#47595F">5</b><span>seri (balok rendah)</span></div><div><b style="font-size:76px;color:var(--chest)">21</b><span>kalah (ubin datar)</span></div><p style="width:560px;font-size:24px" class="mut">Semua kekalahan ada di F14–F23, fungsi berdimensi kecil (2 sampai 6).</p></div>
+  </div>
+</section>
+
+<section class="slide" data-scene="shekel" data-theme="day" data-sec="Hasil uji" data-name="Kelemahan Shekel" data-rect="770,100,790,700">
+  <div class="col">
+    <h2 class="in">Di Shekel, HHO jatuh ke lubang yang salah</h2>
+    <p class="in" style="--d:.1s">F21–F23 berisi lubang sempit di dataran luas. HHO cepat berkumpul di satu lubang, lalu sulit keluar.</p>
+    <table class="in" style="--d:.16s"><thead><tr><th>rata-rata 30 run</th><th>HHO</th><th>DE</th><th>optimum</th></tr></thead><tbody><tr><td>F21</td><td>−5,05</td><td>−9,73</td><td>−10,15</td></tr><tr><td>F22</td><td>−5,09</td><td>−9,74</td><td>−10,40</td></tr><tr><td>F23</td><td>−5,46</td><td>−10,20</td><td>−10,54</td></tr></tbody></table>
+    <p class="small in" style="--d:.22s">Gambar: irisan F21 pada x₁=x₃ dan x₂=x₄. Lubang (1,1,1,1) bernilai −5,06, optimum ada di (4,4,4,4). Kedalaman digambar skala log.</p>
+  </div>
+</section>
+
+<section class="slide" data-scene="makespan" data-theme="day" data-sec="Hasil uji" data-name="Makespan di CloudSim" data-rect="350,200,1200,610">
+  <div class="col" style="width:1420px;gap:20px">
+    <h2 class="in" style="max-width:none">Di CloudSim, Max-Min mengalahkan semuanya</h2>
+    <div class="in" style="--d:.1s;display:flex;gap:60px;align-items:center"><div class="chips"><button class="chip" data-v="100">100 task</button><button class="chip" data-v="200">200</button><button class="chip" data-v="500">500</button><button class="chip" data-v="1000">1000</button></div><p class="small">Makespan rata-rata dalam detik, makin rendah makin baik</p></div>
+  </div>
+  <div class="col" style="top:290px;width:250px;gap:22px"><div class="stats in" style="--d:.16s;gap:22px"><div><b data-o="a"></b><span>Max-Min di atas batas bawah</span></div><div><b data-o="b" class="hl"></b><span>HHO di atas batas bawah</span></div><div><b data-o="c" style="font-size:38px"></b><span>peringkat HHO di antara metaheuristik</span></div></div></div>
+</section>
+
+<section class="slide" data-scene="terrace" data-theme="day" data-sec="Hasil uji" data-name="Lanskap berundak" data-rect="670,90,900,710">
+  <div class="col">
+    <h2 class="in">Mengapa? Lanskapnya berundak</h2>
+    <div class="chips in" style="--d:.08s"><button class="chip" data-v="undak">Penjadwalan</button><button class="chip" data-v="halus">Sphere (F1)</button></div>
+    <p class="in" style="--d:.14s">Di Sphere setiap geseran memberi arah turun. Di penjadwalan, geseran kecil menghasilkan jadwal yang sama.</p>
+    <table class="in" style="--d:.2s"><thead><tr><th>geseran ε</th><th>makespan berubah</th></tr></thead><tbody><tr><td>0,01</td><td>0,0%</td></tr><tr><td>0,1</td><td>0,2%</td></tr><tr><td>0,5</td><td>2,1%</td></tr></tbody></table>
+    <p class="small in" style="--d:.26s">Hanya 10.372 jadwal unik dari 32.224 evaluasi, padahal ruangnya 20<sup>100</sup> ≈ 10<sup>130</sup>. Gambar: makespan saat dua task terpanjang dipindah dari jadwal Max-Min, VM diurut dari paling lambat (belakang), puncaknya dipotong.</p>
+  </div>
+</section>
+
+<section class="slide" data-scene="budget" data-theme="day" data-sec="Hasil uji" data-name="Anggaran iterasi" data-rect="610,100,950,700">
+  <div class="col" style="width:490px">
+    <h2 class="in">Iterasi 100 kali lipat tetap tidak cukup</h2>
+    <p class="in" style="--d:.1s">Dari T=50 ke T=5000, HHO hanya turun dari 4.896 ke 4.256 detik.</p>
+    <p class="in" style="--d:.16s"><b>HHO+seed</b> memulai dari solusi Max-Min, langsung di 3.211, dan tidak pernah memperbaikinya.</p>
+    <p class="in" style="--d:.22s">Memindahkan satu task mana pun dari jadwal Max-Min tidak memperbaiki makespan. Jaraknya ke batas bawah hanya <b class="hl">3,8%</b>.</p>
+    <p class="small in" style="--d:.28s">100 task, 20 VM, makespan rata-rata.</p>
+  </div>
+</section>
+
+<section class="slide" data-scene="perf" data-theme="day" data-sec="Hasil uji" data-name="Performa" data-rect="640,120,920,680">
+  <div class="col" style="width:520px">
+    <h2 class="in">Biayanya tumbuh landai</h2>
+    <div class="chips in" style="--d:.08s"><button class="chip" data-v="dim">Dimensi</button><button class="chip" data-v="alg">Algoritma</button><button class="chip" data-v="sim">CloudSim</button></div>
+    <p class="in" data-o="cap" style="--d:.14s;font-weight:700;min-height:76px"></p>
+    <p class="in" style="--d:.2s">Dimensi naik 50 kali, waktu HHO naik 14,7 kali.</p>
+    <p class="in" style="--d:.26s">HHO memakai sekitar 2 kali lebih banyak evaluasi (29.216 berbanding 15.030) karena tukikan mencoba Y dan Z. Waktunya tetap setara DE.</p>
+    <p class="small in" style="--d:.3s">Rata-rata 5 pengulangan setelah 3 pemanasan JIT.</p>
+  </div>
+</section>
+
+<section class="slide" data-scene="end" data-theme="sun" data-sec="Penutup" data-name="Kesimpulan" data-rect="830,70,720,740">
+  <div class="col" style="width:720px">
+    <h2 class="in" style="font-size:76px">HHO hebat di medan halus</h2>
+    <ol class="say">
+      <li class="in" style="--d:.1s"><b>Implementasi sesuai teori</b>20 test case mengunci persamaan paper.</li>
+      <li class="in" style="--d:.16s"><b>Menang 39/39 di F1–F13</b>Pola kelemahannya di Shekel juga muncul.</li>
+      <li class="in" style="--d:.22s"><b>Kalah dari Max-Min di penjadwalan</b>Pada 1000 task HHO mengungguli PSO dan DE serta seri dengan GA, tetapi 60,9% di atas batas bawah.</li>
+      <li class="in" style="--d:.28s"><b>Berikutnya: ganti encoding</b>Permutasi + list scheduling, beban nyata HPC2N/NASA, lalu biaya dan energi.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="slide" data-scene="cover" data-theme="sun" data-sec="Penutup" data-name="Referensi" data-rect="1060,170,500,600">
+  <div class="col" style="width:960px">
+    <h2 class="in">Referensi</h2>
+    <div class="refs in" style="--d:.1s">
+      <div>A. A. Heidari dkk., “Harris hawks optimization: Algorithm and applications,” <i>Future Generation Computer Systems</i>, vol. 97, hlm. 849–872, 2019. <a href="https://doi.org/10.1016/j.future.2019.02.028" target="_blank" rel="noopener">doi:10.1016/j.future.2019.02.028</a></div>
+      <div>A. A. Heidari, kode MATLAB resmi HHO. <a href="https://github.com/aliasgharheidaricom/Harris-Hawks-Optimization-Algorithm-and-Applications" target="_blank" rel="noopener">GitHub</a></div>
+      <div>“Enhanced Harris Hawks Optimization Algorithm for Task Scheduling,” <i>IJACSA</i>, vol. 15, no. 7, 2024. Sumber konfigurasi CloudSim.</div>
+      <div>R. N. Calheiros dkk., “CloudSim: a toolkit for modeling and simulation of cloud computing environments,” <i>Software: Practice and Experience</i>, 2011.</div>
+    </div>
+    <h2 class="in" style="--d:.16s;font-size:40px">Coba sendiri</h2>
+    <p class="links in" style="--d:.2s"><a href="../cloudsim-3d.html">Simulator CloudSim 3D</a> &nbsp;&nbsp; <a href="../index.html">Hawks vs Evolution</a></p>
+  </div>
+</section>
+</main>
+
+<nav id="menu" hidden aria-label="Daftar slide"></nav>
+<div id="bar">
+  <button id="bm" aria-label="Daftar slide" aria-expanded="false"><svg viewBox="0 0 18 18"><path d="M2 4h14M2 9h14M2 14h14"/></svg></button>
+  <span id="sec"></span>
+  <button id="bf" aria-label="Layar penuh"><svg viewBox="0 0 18 18"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg></button>
+  <button id="bp" aria-label="Sebelumnya"><svg viewBox="0 0 18 18"><path d="M11 3L5 9l6 6"/></svg></button>
+  <span id="cnt"></span>
+  <button id="bn" aria-label="Berikutnya"><svg viewBox="0 0 18 18"><path d="M7 3l6 6-6 6"/></svg></button>
+</div>
+<div id="prog"></div>
+<script src="lib/three.min.js"></script>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="kit.js"></script>
+<script src="scenes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
